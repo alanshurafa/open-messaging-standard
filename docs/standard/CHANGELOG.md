@@ -1,0 +1,266 @@
+# Open Messaging changelog
+
+One entry per published revision of the standard ([OPEN-MESSAGING.md](OPEN-MESSAGING.md)) and one per contract minor
+(`contracts/`), newest first. Every revision of the text and every contract minor adds an entry in the same landing (standard
+section 13.1). Each entry says what changed and cites the commits on `main` that hold the change. Dates are Eastern. The
+standard has no revision numbers of its own, so a revision is named by its date and its commit; "revision 1" to "revision 8"
+below are this file's labels, in the order the revisions landed. Clock times inside a night are not recorded: several build
+machines committed with drifting clocks, so the landing order is the order of the history, not of the stamps.
+
+The standard's version is the contract version it describes (section 13), so a revision of the text that adds no contract
+minor does not change the version. Errata numbers (E1 to E101) are never reused or renumbered; their status is in
+[ERRATA.md](ERRATA.md).
+
+## Publication: draft 1.3, first public release
+
+The first public release of the text is draft 1.3 as of revision 8 below, with contracts 1.0 to 1.3 and the conformance kit as
+that revision leaves them. Its date is the date of the first commit of the public repository. Revisions 1 to 8 were private
+working drafts.
+
+## Standard revision 8, 1 November 2026
+
+Prepares the text for publication. No contract minor and no change to any rule, schema or field.
+
+- **Front matter.** What "draft" means (contracts 1.0 to 1.3 are released and stable; the prose, the chapter 12 profiles,
+  the errata not closed and the kit may still change), how to report a defect, and the version history.
+- **13.3 Publication** now lists what the public repository holds and says that files under `apps/`, `tests/`, `supabase/`
+  and `docs/` belong to the reference implementation and are not part of it.
+- **Errata.** Every entry not closed carries a disposition (accepted, deferred or declined) with a one-line reason, in a new
+  section at the end of `ERRATA.md`: 15 accepted, 5 deferred, 1 declined. E1 and E99 (typed messages and reports from a
+  participant without a gateway) and A2A push delivery are deferred, awaiting the maintainer's decision.
+- **Internal names removed.** Deployment notes that named machines of the reference deployment now say "the reference
+  deployment"; the 0.x pilot's private server name is no longer spelled out (REFERENCE-GATEWAY.md 3.1); the contract
+  descriptions that gave a machine name as an example say `laptop1`.
+- **Kit.** The synthetic ghost users of `messages.json` and `card.json` are renamed (`claude-laptop1`, `codex-laptop1`), so
+  the pinned IDs of the entries that name them and the card's test key and signature are new. The rule is unchanged: the
+  checker recomputes every pin from the text as before. The worked example of `CANONICALIZATION.md` now cites the kit's
+  first message, which a reader of the public repository can check.
+
+## Standard revision 7, 1 November 2026
+
+Folds the landed contract 1.3 unit 3 (`e0c8976`, the gateway side of decline and withdrawal) into the text, the errata and
+this file, so the standard says what `main` does. No further contract minor: the unit adds the `withdraw` operation to
+contract 1.3 (see that entry), and both switches are off. Later the same day it also folds four landed changes that need no
+contract change and no wire change: a decline joins its request's thread, `ListTasks` is served, the kit pins the 1.3 A2A
+cases, and the `peer_liveness` switch.
+
+- **6 and 6.4.** The decline's rule and its switch: only as a reply whose parent is a request the decliner received and did
+  not send, never with `taint` or `grant_ref`, `invalid_input` otherwise and while `typed_decline` is off; the receiver duty;
+  what is deployed. TYPE-4 covers the decline and 6.6 says so. The profile and card never list `decline`.
+- **7.2 and new 7.5.** `withdrawn` is written by the sender's `withdraw` operation: sender only (anyone else `not_found`),
+  unclaimed deliveries only, idempotent, no hold blocks it, behind `sender_withdraw`, which answers like an unknown path while
+  off. 11.5 names the operation and its route.
+- **12.2.4, 12.2.6, 12.2.9.** `CancelTask` withdraws and answers `TASK_STATE_CANCELED` while `sender_withdraw` is on and the
+  task is unclaimed, else `-32002`. The state table: a decline is `REJECTED` and another reply is `WORKING` with
+  `typed_decline` on (off, the 1.2 reading), `withdrawn` is `CANCELED`, `operator` stays `FAILED`; the terminal rows are the
+  first seven. "CANCELED never produced" is now "only by a withdrawal". INT-13 and INT-15 say so.
+- **13.2 and 15.** The record lists the new sections; section 15 no longer lists decline and withdrawal as planned.
+- **12.3 and INT-9.** With `matrix_threads` on, a decline joins its request's thread with the reply fallback, as a report does
+  (`74761c3`).
+- **12.2.4, 12.2.9, INT-15.** `ListTasks` is served: the caller's own requests to the being that its sent box shows, newest
+  first, at most 20 read per call, `pageSize` capped at 20, `contextId`, `status` and `statusTimestampAfter` filter (an
+  `UNRECOGNIZED` or `TASK_STATE_UNSPECIFIED` status is no filter, E86), `totalSize` counts the page, the page token is bound to
+  the caller and the filters, Artifacts only with `includeArtifacts`. It no longer answers `-32004` (`5718f18`). 12.2.6 already
+  says a withdrawn dead letter is `CANCELED`.
+- **16.2.** The kit's `a2a-task.json` now pins the 1.3 cases: `declines`, `typed_decline` and `decline_at` on `states` rows, the
+  `CancelTask` withdraw situations, and the new `list_tasks` member with the `list` answer (`23ead9a`). The text no longer says
+  the kit lacks the 1.3 cases, and `never_produced` is two states.
+- `REFERENCE-GATEWAY.md` 3.2: the `peer_liveness` switch (default off; alert only: `peer_gateway_down` and `peer_gateway_up`
+  audit rows; needs `OM_PEER_GATEWAYS`; undo `scripts\flag.ps1 -Name peer_liveness -Off`; `784c431`). It has no effect on the
+  wire.
+- `REFERENCE-GATEWAY.md`: new 3.2 with the two switches (default off, what each does, the undo
+  `scripts\flag.ps1 -Name <switch> -Off`) and the note that neither works on a stack until the 1.3 migration is applied and
+  its `OM_CONTRACT_VERSIONS` lists `1.3`; the `withdraw` route in 5.4; `decline` in 5.3.
+- **Errata status.** Closed: E66, E68, E83 (with the migration applied on the reference deployment's test stack only at the time, and the kit still pinning only the
+  switches-off answers, both said in the entries). Still open: E1, E74 and E99. Afterwards E74 is closed (`5718f18`, `23ead9a`); E86's remainder is the upstream report of the SDK
+  encoder. Still open then: E1 and E99.
+- Commits: `e0c8976` (the code); `696ec2f` (text, errata, reference gateway); `74761c3`, `5718f18`, `23ead9a`, `784c431` (the
+  code the later bullets fold).
+
+## Standard revision 6, 1 November 2026
+
+Folds the landed contract 1.3 units 1 and 2 into the text, the errata and this file, so the standard says what `main` does.
+The facade changes of unit 1 are no contract minor and change nothing on the wire; contract 1.3 itself is the next entry.
+
+- **The A2A task mapping follows the facade** (`992f6f3`, unit 1). 12.2.4: the four push config methods answer `-32003` and
+  an expired request is read, so the not-found list is four cases. 12.2.5: an inline push config is `-32003`, and
+  `SendMessage` from a caller that cannot receive the answer is refused (403, or `-32602`, E82). 12.2.6: the earliest terminal
+  fact decides; a processed delivery with no report completes 600 seconds after the processed receipt; an expired report
+  drops its Artifact and the status message says when; the replies are one `in_reply_to` query capped at 100 (E88). 12.2.9:
+  `-32003` joins the table. 12.2.10 is "-32003, nothing stored". 12.2.12 and INT-12, INT-13, INT-14 and INT-18 follow; 16.2
+  describes the new kit members. No requirement ID is added (still 86).
+- **Contract 1.3 in the text.** Title and status line, 5.6 and 5.10 (the `1.3` stamp), 6 and 6.4 (`decline`, and what the
+  reference gateway has not built), 7.2 (`withdrawn`), 13 and 13.2 (the readers' versions, the client ceiling, the worked
+  example), 15, the reason table of 16.2, ENV-4 and VER-3. The "through 1.2" sentences say "through 1.3".
+- `REFERENCE-GATEWAY.md`: 2.4 and 3.1 name `memory:promote-auto` with the old name as its alias, the status and stack lines say
+  1.3, section 5 lists `decline`, and the facade row no longer names `push-configs.ts`.
+- **Errata status.** Closed: E67, E72, E73, E82, E87, E88, E98, E100, E101. Stated, with what remains (proposal units 3
+  and 4): E6, E66, E68. Still open: E1, E74, E83 and E99.
+- Commits: `6a0f923` (text), `79b9bc2` (errata and changelog); unit 4's alias code `9697821`.
+
+## Contract 1.3, 1 November 2026
+
+Vocabulary for decline, withdrawal and a neutral promotion grant. A minor, additive (the worked example of section 13.2).
+
+- `content.type` gains `decline`, a reply to a request that carries neither `taint` nor `grant_ref`. An envelope that carries
+  it is stamped `1.3`, the first stamp above `1.1`; every other envelope keeps its stamp and its ID. A stack lists `1.0` to
+  `1.3`; one whose list stops at 1.2 reads none of it. The kit gains `decline_reply_to_request` and
+  `reject_version_mismatch_decline_as_1_1`, the unknown-minor rejects move to `1.4`, and the checker accepts the `1.3` stamp.
+  No pinned ID moves. Commit: `8d74659`.
+- The dead-letter reason `withdrawn` joins the schemas, the OpenAPI document and the MCP tool schemas (`8d74659`). Nothing
+  writes it yet.
+- The grant class `memory:promote-auto` joins the catalog, with `samantha:promote-auto` as its alias: a live grant under either
+  name is one grant, and no row is rewritten (E6, E100). Commit: `8d74659`.
+- The migration `supabase/migrations/20261101030000_contract_1_3.sql` and its rollback widen the four checks and teach the
+  grant readers the alias; rehearsed apply, rollback and apply on an isolated PostgreSQL 17 (`tests/db/contract-1-3.test.ts`).
+  **It was applied first on the reference deployment's test stack (1 Nov 2026, 3:33 AM EST, after `175e04f` made its baseline guard ignore line endings) and on its production stack later the same day (release of `63102d2`), with both switches off.** Commit: `38dee20`.
+- **Clients still send `Open-Messaging-Version: 1.2`** (`CLIENT_VERSION_CEILING`, `7c1719a`): a gateway that has not upgraded
+  refuses a `1.3` header with `unsupported_version` (VER-1), so the ceiling rises only when every gateway a client reaches
+  speaks 1.3.
+- **The gateway side** (`e0c8976`, proposal unit 3), both behind switches that are off by default: `typed_decline` (the parent
+  rule for a decline, the refusal as an unknown type while off, the facade's `REJECTED` and `WORKING`) and `sender_withdraw`
+  (the withdraw operation, which writes `withdrawn`, and `CancelTask` answering `CANCELED`). The operation `withdraw`
+  (`POST /v1/messages/{message_id}/withdraw`, the schema `WithdrawResponse`, an MCP tool, eight `perm.withdraw.*` cases and six
+  new decline cases, 449 cases in all) joins 1.3 here, because no production deployment speaks 1.3 (section 13.1). It needs no
+  migration beyond the one above, and **neither switch works on a stack until that migration is applied and the stack's
+  `OM_CONTRACT_VERSIONS` lists 1.3**. The code that issues the new grant name landed in `9697821`.
+
+## Standard revision 5, 1 November 2026
+
+Closes E34 and settles what E13 can settle in shipped artifacts. No contract minor and no change on the wire: the kit gains
+vectors, the text gains rejection reasons, and the contract changes are to words (descriptions, manifests).
+
+- **Conformance kit** (`236f6bd`): `messages.json` gains 12 reject vectors, `reject_audience_unsorted`,
+  `reject_audience_duplicate`, `reject_grant_refs_unsorted`, `reject_grant_refs_duplicate`,
+  `reject_audience_not_sender_and_recipient`, `reject_audience_group_other_than_recipient`, `reject_expiry_equals_creation`,
+  `reject_version_mismatch_text_as_1_1`, `reject_version_mismatch_request_as_1_0`, `reject_version_unknown_minor`,
+  `reject_version_unknown_major` and `reject_version_not_a_version`, each with the ID recomputed over the flaw. The checker
+  reports eight new reasons and section 16.2 lists them (`unsorted_audience`, `duplicate_audience`, `unsorted_grant_refs`,
+  `duplicate_grant_refs`, `audience_mismatch`, `expiry_not_after_creation`, `version_mismatch`, `unsupported_version`); ENV-5
+  and ENV-4 cite the vectors. The checker leaves the pilot's frozen `0.1` and `0.2` fixtures out of the version rule. No
+  pinned ID changed.
+- **Licence and names** (E13): `MIT` in the package manifests, the plugin manifest and the lockfile (`bd3257a`); the
+  `perm.*` actors and the actor matrix name roles (`ad0d56f`); the descriptions that named Alan say a person or the admin, and
+  the generated contract files are regenerated (`ca619e3`). Case IDs, grant names and fields are unchanged.
+- **Errata status.** Closed: E34. Stated, with what remains: E13 (Samantha stays as the identity's name and in
+  identifiers).
+
+## Standard revision 4, 1 November 2026
+
+Closes the errata that the text, the contracts and the reference code could settle. No contract minor and no change on the
+wire: every contract change is to the words of a contract document (descriptions, `perm.*` cases, `CANONICALIZATION.md`)
+or brings a file to what the gateway already did, so no version changes (section 13.1).
+
+- **The text describes contract 1.2** (E48): title, status line, normative references, the "in 1.1" sentences, section 15
+  ("Planned after 1.2", with the wire form on the event as a planned minor, E2), and the `profile` operation, named in 11.5
+  and specified in REFERENCE-GATEWAY.md 5.7. Commit: `1984637`.
+- **Decisions.** INT-19 now requires the `error.data` reason and domain of 12.2.9, `-32602`'s `INVALID_PARAMS` included,
+  which the kit already pinned (E92); the facade keeps 503 for `lease_fenced` and `unsupported_version`, with the reason
+  written down (E70); 11.2 step 3 says an interoperability binding may hold the lease (E71); a note's sender is not a rule
+  (E12). Commit: `1984637`.
+- **Contract text** (`74b7f7f`): 11 new `perm.*` cases with gateway scenarios for the 1.1 type rules (E7), the two
+  code-only refusals (E44) and expiry under a hold (E11); the `State`, `Hold`, `receipts`, `SendRequest` and `MessageType`
+  descriptions (E9, E11, E47, E45, E12); `RECEIPT_KINDS` gains `accepted` (E8); the `claim` and `begin_execution` bodies are
+  marked optional, as the gateway always treated them (E46); the generated OpenAPI says MIT and names no machine (part of
+  E13). `CANONICALIZATION.md` (`166804b`) gains the 1.1 version rule, the verifier sort rule, numbers by value, the full
+  digest inputs and the shipped event shape (E2, E3, E4, E5, E10, E14, E17).
+- **Conformance kit** (`166804b`): `messages.json` gains `integer_one_thousand`, `integer_written_with_exponent` and
+  `integer_written_with_fraction_zero` (E5), and `text_minimal_other_provenance_and_id_field` is renamed
+  `text_minimal_other_provenance` (E35). No pinned ID changed.
+- **Errata status.** Closed: E2 to E5, E7 to E12, E14, E17, E35, E44 to E48, E56 (the card names the JSON-RPC interface only while `a2a_facade` is on, `0b72a75`), E71, E75, E80, E92. Stated, with an outside
+  check left: E50, E59, E64, E65, E70, E86. Still open: E1, E6, E13, E34, E66 to E68, E72 to E74, E82, E83, E87, E88.
+
+## Standard revision 3, 1 November 2026
+
+Adds the interoperability profiles and brings the text up to contract 1.2. Draft standard still; no version change beyond
+what contract 1.2 already carries.
+
+- **Chapter 12, "Interoperability profiles"** (new; the old chapters 12 to 15 are now 13 to 16): 12.1 Agent Card, 12.2 the
+  A2A task mapping (12.2.1 to 12.2.11: interface, authentication and lease, version, methods, `SendMessage` to request, the
+  Task from the delivery rows, blocking, metadata, errors, push notification configs, switch), 12.3 Matrix conventions,
+  12.4 tracing and payload model, 12.5 aliases, 12.6 declined. Every profile is behind a switch that is off by default and
+  adds no envelope field. Requirement IDs INT-1 to INT-19 (86 IDs in all, from 67).
+  Commits: `1c599ae` (chapter 12, E49 to E64), `6f827ec` (12.2 folded in, E65 to E88; `A2A-PROFILE.md` is now a pointer).
+  The sources it folded were the drafts `7a1bb94` (A2A profile) and `0199073` (tracing, Parts mapping, CloudEvents export).
+- **Status line, sections 4.4, 5.10, 13 and 15** say that contract 1.2 adds discovery and no envelope field: 4.4 defines
+  the two 1.2 state events, 13 says no envelope is ever stamped 1.2, and 15 moves the shipped 1.2 items out of "planned"
+  (`1c599ae`).
+- **Errata E49 to E88** (40 entries): E49 to E64 are the open questions U1 to U15 of the interoperability survey in order,
+  plus one the A2A SDK client found; E65 to E88 are the guesses the A2A task mapping forced, the facade builder's candidates
+  A1 to A22 in order, then two found while folding them in (`1c599ae`, `6f827ec`).
+- **Conformance kit, three more files** (section 16.2), each checked by `scripts/conformance-check.ts` from the text alone:
+  `fixtures/conformance/card.json` and `http-binding.json` (`72dfd2b`), `fixtures/conformance/a2a-task.json` (`068911a`).
+  With `messages.json` from revision 1 the kit is four files.
+- **Section 16.1** gains the card reader class; the HTTP-binding client class names the `http-binding.json` vectors.
+- **Errata E89 to E97, the nine guesses of the second implementation's run 2** (builder T, from the text and the kit alone):
+  12.1 steps 1 and 5 (array elements, which `required` goes, where the key set is read, the `jku` rule), 12.2.5 (`messageId`
+  is counted in UTF-16 code units), 12.2.9 (`error.data` is an array of one ErrorInfo; which reason wins), a new 12.2.12 worked
+  example (wire shapes of `SendMessage` and `GetTask`), 16.2 (the kit is four files; a table of the values `a2a-task.json`
+  takes), 11.4 and 12.4 (every answer of 400 or more carries the error body; the `tracestate` limits count after blanks and
+  empty members go). The kit gains the cases that settle them: `error_data`, `messageId` length, a `DeleteTaskPushNotificationConfig`
+  answer, empty array elements, two `tracestate` limits and an error with no body. E91, E93, E94, E95 and E97 are closed;
+  E89, E90 and E96 are stated; E92 stays open until it is decided whether the `-32602` reason is a requirement. Commit: `5b8c05d`.
+
+## Standard revision 2, 1 November 2026
+
+Folds in everything the second implementation (S39) had to guess, so a client can be built from the text alone.
+
+- Errata **E15 to E48**: E15 to E43 are the second implementation's 29 items in the order of its own list; E44 to E48 were
+  found while folding them in (code-only refusals, empty bodies, the receipts description, the status line still saying 1.1
+  while the contracts were 1.2).
+- New text: section 5.10 (shape rules, so a verifier can be written without the schema file), section 6.6 (where the type
+  rules are checked), and requirement IDs ENV-13 and ENV-14 (65 IDs in revision 1, 67 here, 86 after revision 3); the rest
+  of the 281 changed lines sharpen existing sections (11.3 idempotency, 11.4 errors, 16.1 classes).
+- `REFERENCE-GATEWAY.md` gains section 5, "The HTTP binding" (conventions, enrollment and executions, sending, receiving,
+  holds, one round trip), the product-side description a client needs beside the standard.
+- Commit: `b1b501d`.
+
+## Contract 1.2, 1 November 2026
+
+Discovery without configuration. A minor, additive, and **no envelope field** (the worked example of section 13.2).
+
+- Each user, ghost and principal of a gateway sets two state events as itself, `<prefix>.attestation` and `<prefix>.profile`
+  (section 4.4), so only its own server can set them. Intake records a remote server's events as that server's claim: an
+  audit row, read by no policy. A new `profile` operation (`GET /v1/profiles/{user_id}` and the MCP tool) shows local
+  rows as local and remote state as a labelled claim. Both 1.x stacks read 1.0, 1.1 and 1.2; no migration.
+  Commit: `22e655b`.
+- The attestation gains the optional members `card_url` and `did` (additive; used by the Agent Card of 12.1, behind the
+  `a2a_card` switch). Commit: `bd5db91`.
+- A 1.2 client sends `Open-Messaging-Version: 1.2`, which a gateway that has not upgraded refuses with `unsupported_version`
+  (VER-1), so a gateway upgrades before its clients (section 13).
+- Not part of the contract, but landed beside it: tracing (`97608c7`, section 12.4) and the A2A facade (`a6921ea`, section
+  12.2) are interoperability profiles, each behind its own switch.
+
+## Standard revision 1, 1 November 2026
+
+The first draft of the standard, written so that a second implementation could be built from the text and the kit without
+reading this repository's code (S36).
+
+- `OPEN-MESSAGING.md` (CC BY 4.0, neutral names, sixteen chapters then numbered 0 to 15, every MUST tied to a contract
+  artifact: 65 requirement IDs), `REFERENCE-GATEWAY.md` (the product parts), `ERRATA.md` (E1 to E14), `LICENSE` (MIT) and
+  `LICENSE-SPEC` (CC BY 4.0). Commit: `2e81b94`.
+- The first kit file, `fixtures/conformance/messages.json`, with the standalone checker `scripts/conformance-check.ts`:
+  pinned message IDs and the inputs a verifier must refuse. Commit: `54d8e2e` (31 October 2026).
+
+## Contract 1.1, 30 October 2026
+
+Request types, so beings can exchange tasks.
+
+- `request`, `report` and `receipt` become `content.type` values on the stack that speaks 1.x, with `grant_ref` and `taint`;
+  they ride the existing send path. An envelope that uses any of them is stamped `1.1`; every other envelope keeps its 1.0
+  ID. The gateway writes one `accepted` receipt per request and a notice. One migration widens two checks.
+  Commit: `a8c5c8f` (merged by `faecd49`).
+
+## Contract 1.0, 29 October 2026
+
+The universal protocol stops carrying one being's name.
+
+- 1.0 is 0.2 with the neutral server name and event-key namespace taken from per-stack configuration (`contracts/src/stack.ts`,
+  `supportedVersions`). Every envelope on a 1.0 stack is stamped `1.0`. Commits: `9c7fed1`, merged by `cbe58a2`. The
+  reference deployment cut over to a 1.x stack on 30 October (S27, the board's "history 41").
+
+## Before 1.0 (not part of the standard)
+
+Major 0 belonged to the pilot deployment: 0.1 froze the envelope, ID rule and request schemas on 16 October 2026 (`39495c8`);
+0.2 added the message type, the mirror source, execution attestation, ghost presence and the fork origin facts on 22 October
+(`42bc541`). The standard does not describe it; `REFERENCE-GATEWAY.md` records it.
