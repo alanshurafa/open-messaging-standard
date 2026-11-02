@@ -15,7 +15,8 @@ minor does not change the version. Errata numbers (E1 to E101) are never reused 
 
 The first public release of the text is draft 1.3 as of revision 8 below, with contracts 1.0 to 1.3 and the conformance kit as
 that revision leaves them. Its date is the date of the first commit of the public repository. Revisions 1 to 8 were private
-working drafts.
+working drafts. Published 1 November 2026 at <https://github.com/alanshurafa/open-messaging-standard>, commit `84c18db`,
+tag `draft-1.3`.
 
 ## Standard revision 8, 1 November 2026
 
