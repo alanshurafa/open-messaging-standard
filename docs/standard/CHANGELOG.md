@@ -47,7 +47,9 @@ decision of 14 Nov 2026 ("Make it 1.4") on E102, option (b). This landing is als
   gateway that publishes or reads roster events.
 - **Errata.** E102 closed. New E103, open and deferred: `toolset_create`, `reissue_ghost` and `group_rename` remain outside
   any minor pending the maintainer's decision on a section 13 rule.
-- Commits: `b5309e6` (contracts, generated files, kit, tests) and this landing's text commit.
+- Commits on `main`: `a79ffe5` (contracts, generated files, kit, tests), `bf388be` (the live-stack probe), `eed4653` (the
+  text), `6dc5046` (the public copy) and `8035362` (the wording of the review: specified, not run).
+- Published 14 November 2026 at <https://github.com/alanshurafa/open-messaging-standard>, commit `4f95f4e`, tag `draft-1.4`.
 
 ## Standard revision 9, 14 November 2026
 
