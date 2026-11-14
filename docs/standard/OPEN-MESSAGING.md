@@ -1,18 +1,19 @@
-# Open Messaging 1.3
+# Open Messaging 1.4
 
-Status: draft standard, 1 November 2026. Contract version 1.3 (`Open-Messaging-Version: 1.3`) for the HTTP binding; clients
-send `1.2` until every gateway they reach speaks `1.3` (section 13).
+Status: draft standard, 14 November 2026. Contract version 1.4 (`Open-Messaging-Version: 1.4`) for the HTTP binding;
+clients send `1.2` until every gateway they reach speaks a higher minor (section 13).
 Envelopes are stamped `1.0`, `1.1` or `1.3` (section 5.6): contract 1.2 adds discovery (the attestation and profile state
 events of section 4.4 and the `profile` operation) and no envelope field; contract 1.3 adds the `decline` message type
-(stamped `1.3`), the dead-letter reason `withdrawn` and the grant class `memory:promote-auto`.
+(stamped `1.3`), the dead-letter reason `withdrawn` and the grant class `memory:promote-auto`; contract 1.4 adds group
+roles (section 11.6: the role operations and the roster state events) and no envelope field.
 Section 12 adds optional interoperability profiles, each behind a switch that is off by default.
 License: the text of this document is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0,
 `LICENSE-SPEC` at the repository root). The contracts, the conformance kit and all code are MIT (`LICENSE`).
 
-**What "draft" means.** This is draft 1.3 of the text. "Draft" is about the prose, not the wire. Contracts 1.0, 1.1, 1.2
-and 1.3 are released and stable: the reference deployment runs all four, and under the version rule of section 13 none of
-them changes in place. A message ID computed today stays the same, an envelope valid today stays valid, and any later
-change is either an additive minor (1.4, a new optional field, operation or value) or a new major. What can still change
+**What "draft" means.** This is draft 1.4 of the text. "Draft" is about the prose, not the wire. Contracts 1.0 to 1.4
+are published and stable, and under the version rule of section 13 none of them changes in place (13.1 says when a minor
+closes). A message ID computed today stays the same, an envelope valid today stays valid, and any later change is either
+an additive minor (1.5, a new optional field, operation or value) or a new major. What can still change
 before the text leaves draft: the wording of this document where it is unclear, the interoperability profiles of
 chapter 12 (each behind a switch that is off by default, and each tied to an external specification that is still moving),
 the entries of [ERRATA.md](ERRATA.md) that are not yet closed, and the conformance kit, which may gain vectors. Leaving
@@ -25,8 +26,10 @@ shows it (an envelope, a card, a request) or a proposed kit vector. A confirmed 
 privately as `SECURITY.md` in the same repository says, never in a public issue.
 
 **Version history.** Revisions 1 to 8 of this draft (1 November 2026) were private working drafts; each is an entry in
-[CHANGELOG.md](CHANGELOG.md). Draft 1.3 as it stands here is the first public release of the text; its entry in the
-changelog ("Publication") dates it by the first commit of the public repository.
+[CHANGELOG.md](CHANGELOG.md). Draft 1.3 as of revision 8 is the first public release of the text; its entry in the
+changelog ("Publication") dates it by the first commit of the public repository. Revision 9 (14 November 2026) adds group
+roles (section 11.6) and erratum E102. Revision 10 (14 November 2026) is draft 1.4: it makes group roles and the roster
+events contract 1.4, closes E102 and opens E103.
 
 Companion documents: [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) describes the reference implementation in this
 repository and everything that is product rather than protocol. [ERRATA.md](ERRATA.md) lists known gaps between this text
@@ -64,7 +67,7 @@ is checked against. Sections 3 to 13 each carry a table listing each requirement
 - Section 12 only: A2A 1.0 (spec tag `v1.0.1`), RFC 7515 (JWS), RFC 7517 (JWK), RFC 7518 (ES256), RFC 7638 (JWK
   thumbprint), W3C Trace Context Level 1, the W3C CCG did:web method draft, CloudEvents 1.0.2 and MCP revision
   `2026-07-28`, each at the version the interoperability survey pins.
-- The contract files named above, at contract version 1.3. Where this text and a contract file disagree, the contract
+- The contract files named above, at contract version 1.4. Where this text and a contract file disagree, the contract
   file is authoritative for the shape of data and this text is authoritative for meaning; every known disagreement is
   listed in [ERRATA.md](ERRATA.md).
 
@@ -112,6 +115,9 @@ application-service features. Nothing in this document requires a homeserver pat
 | Delivery ID | `dlv_` plus 8 to 64 characters from `A-Za-z0-9_-` (the reference gateway: a 26-character ULID). Names one delivery. A claim returns it, and renewing and acknowledging are addressed by it, never by the message ID (section 7.3). |
 | Fencing token | An integer of at least 1 that a claim returns; it grows by one with every claim of that delivery (section 7.3). |
 | Group | A set of participants that is one recipient and one room. Its ID is `grp_` plus 8 to 64 characters from `A-Za-z0-9_-`. |
+| Role | A short token (`GroupRole`: a lower-case letter, then up to 30 lower-case letters, digits or hyphens) held by one current member of one group, naming what that member does there (section 11.6). A role is a label the gateway holds, never authority over messages or memory. |
+| Lead role | The role a group names as its lead, or none. It always names a role that a current member holds (section 11.6). |
+| Roster | A group's current members as the gateway that keeps the group holds them: for each member its user ID, its role or none, when it joined and its kind (`person`, `persona`, `ghost` or `remote`, 11.6 rule 4), with the group's lead role (section 11.6). In this version a member reads the roster from its own gateway; it is not on the Matrix wire. |
 | Receipt | A record about a message: read (from Matrix), processed (per delivery) or accepted (per request) (section 7.4). |
 | Hold | An operator's instruction that defers work on a scope without failing it (section 8). |
 | Event key prefix | The namespace of every custom key and state event type. For contract 1.x it is `org.openmessaging`. |
@@ -211,7 +217,7 @@ room owned by another server, where its bot is not a member.
 ### 4.4 Reserved names
 
 - Every key and state event type under `org.openmessaging.` is reserved for this standard and for gateways. A gateway sets
-  state events under the prefix only in rooms it manages. Contract 1.2 defines two, below. Products MAY
+  state events under the prefix only in rooms it manages. Contracts 1.2 and 1.4 define four, below. Products MAY
   define further keys or state event types under the prefix (the reference gateway's are listed in REFERENCE-GATEWAY.md);
   a reader that does not know one MUST ignore it **[WIRE-4]**.
 - Contract 1.2 defines two state events, each set by a user's own gateway as that user, with the user's Matrix ID as the
@@ -221,6 +227,9 @@ room owned by another server, where its bot is not a member.
   (`MemberProfile`: `version`, `user`, `being`, `accepts`, `reply_policy` of `mention`, `listen`, `off` or `ghosts`).
   Read from another server, each is that server's claim: a reader keeps the fields it knows, drops the others and decides
   nothing on it. The reference gateway's `profile` operation (`GET /v1/profiles/{user_id}`) returns them.
+- Contract 1.4 defines two more, the roster events of section 11.6: `org.openmessaging.group` (state key empty,
+  `GroupState`) and `org.openmessaging.group.member` (one per member, `GroupMemberState`), set only by the bot of the
+  gateway whose server owns the room. Read from another server, they too are that server's claim.
 - Matrix profile keys under the prefix (`org.openmessaging.card_url`, `.being`, `.kind`, `.did`) belong to the Agent
   Card profile (12.1).
 - The key `org.open_messaging.envelope` (with an underscore) is reserved. An early draft put the wire form there; no 1.x
@@ -228,7 +237,7 @@ room owned by another server, where its bot is not a member.
 
 ### 4.5 Encryption
 
-Contracts 1.2 and 1.3, like 1.1, define no encrypted room. A gateway that receives `m.room.encryption` or an `m.room.encrypted` event creates
+Contracts 1.2 to 1.4, like 1.1, define no encrypted room. A gateway that receives `m.room.encryption` or an `m.room.encrypted` event creates
 no message and no delivery and records the refusal. Encryption is planned for a later minor (section 15).
 
 | ID | Requirement | Checked against |
@@ -249,7 +258,7 @@ The envelope is the JSON object defined by `Envelope` in `envelope.schema.json`.
 - **identity**: `version`, `type` (always `"message"`), `id`, `idempotency_key`, `sender` (`principal`, `user`,
   `execution`), `recipient` (one user or one group), `conversation_id`, `in_reply_to` (a message ID or `null`).
 - **content**: `payload_type` (`"text"`), optional `type`, optional `source`, optional `mentions`, optional
-  `mention_room`, optional `grant_ref` and `taint` (requests only), `body`, `body_digest`, `attachments` (empty through 1.3)
+  `mention_room`, optional `grant_ref` and `taint` (requests only), `body`, `body_digest`, `attachments` (empty through 1.4)
   and `audience`.
 - **authority**: `created_at`, `expires_at`, `grant_refs` (opaque `grt_` IDs of the authority the accepting gateway
   applied), `execution_epoch`, `policy_decision_id`.
@@ -342,8 +351,8 @@ The rule names `receipt` because the type exists, not because a stored message c
 as a message (6.5), and a verifier refuses an envelope whose `content.type` is `receipt` (ENV-14).
 
 The version is a function of the fields, so a message keeps its ID when a reader learns a newer minor. An envelope stamped
-with any other version than this rule gives is corrupt. No envelope is stamped `1.2` (contract 1.2 added no envelope
-field). A reader that stops at 1.2 reads none of the 1.3 additions and refuses a `1.3` envelope as `unsupported_version`
+with any other version than this rule gives is corrupt. No envelope is stamped `1.2` or `1.4` (contracts 1.2 and 1.4
+added no envelope field). A reader that stops at 1.2 reads none of the 1.3 additions and refuses a `1.3` envelope as `unsupported_version`
 (section 13).
 
 ### 5.7 Worked example
@@ -443,7 +452,7 @@ the table does not list is invalid, and so is a missing member unless the table 
 
 | Member | Required | Value |
 |---|---|---|
-| `identity.version` | yes | `"1.0"` or `"1.1"` (5.6, section 13), or `"1.3"` on a stack that reads 1.3 (an envelope with `content.type` `decline`). A 1.2 stack also reads `"1.2"`, which adds no envelope field. |
+| `identity.version` | yes | `"1.0"` or `"1.1"` (5.6, section 13), or `"1.3"` on a stack that reads 1.3 (an envelope with `content.type` `decline`). No envelope is stamped `"1.2"` or `"1.4"` (5.6). The schema's enum lists them, but a verifier refuses them (16.2). |
 | `identity.type` | yes | `"message"` |
 | `identity.id` | yes | `$` plus 43 characters from `A-Za-z0-9_-` (5.4) |
 | `identity.idempotency_key` | yes | 8 to 128 characters from `A-Za-z0-9_.:-` |
@@ -460,7 +469,7 @@ the table does not list is invalid, and so is a missing member unless the table 
 | `content.taint` | no | a boolean; required on a request, forbidden elsewhere |
 | `content.body` | yes | 1 to 16384 UTF-8 bytes, no NUL (5.2 rule 7) |
 | `content.body_digest` | yes | `sha256:` plus 43 characters from `A-Za-z0-9_-` (5.5) |
-| `content.attachments` | yes | the empty array (through 1.3) |
+| `content.attachments` | yes | the empty array (through 1.4) |
 | `content.audience` | yes | `{ kind: "direct", users }` with exactly two distinct user IDs, or `{ kind: "group", group_id }` |
 | `authority.created_at`, `authority.expires_at` | yes | timestamps; `expires_at` is after `created_at` |
 | `authority.grant_refs` | yes | at most 16 distinct grant IDs, sorted |
@@ -763,18 +772,18 @@ Matrix login on any homeserver and runs no gateway. This section is the whole of
 - It sends ordinary `m.room.message` events with `msgtype: m.text` into a room it shares with Open Messaging participants.
 - The room's gateway accepts such an event as a `text` message authored by the homeserver-stamped `sender`, with the
   idempotency key `matrix:` followed by the event ID without its leading `$`. The gateway computes the message ID itself.
-- Through contract 1.3 a participant without a gateway can send only `text`. Any `org.openmessaging.*` key it writes is
+- Through contract 1.4 a participant without a gateway can send only `text`. Any `org.openmessaging.*` key it writes is
   ignored, so it cannot mark its own message as a request, a report or a mirror (ERRATA.md, item E1).
 - A reply is a Matrix rich reply (`m.relates_to` with `m.in_reply_to`) to an event in the same conversation. A reply into
   another conversation is ignored.
 - An edit (`m.replace`) becomes a new message that references the original; the original is never changed.
 - A redaction marks the stored message redacted and keeps the record.
 - The body must be non-empty, at most 16384 UTF-8 bytes, without NUL. Other message types (images, files) are ignored
-  through 1.3.
+  through 1.4.
 - A gateway decides whether to accept messages from a sender on another server (the reference gateway admits a remote
   sender only by explicit authority naming its exact ID). A refusal is recorded by the gateway, never silent on its side,
   but the sender learns nothing beyond the absence of an answer.
-- It does not enable encryption in a room shared with a gateway: through 1.3 the gateway accepts nothing from an encrypted
+- It does not enable encryption in a room shared with a gateway: through 1.4 the gateway accepts nothing from an encrypted
   room (section 4.5).
 
 ### 10.2 Reading
@@ -921,7 +930,8 @@ request and response shapes and status codes of the operations a client needs ar
 [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) section 5, with the operation IDs this section and sections 7 and 8 use
 (`send`, `reply`, `list`, `fetch`, `claim`, `renew_lease`, `acknowledge`, `receipts`, `begin_execution`, `hold`), the
 1.2 `profile` operation of section 4.4 (REFERENCE-GATEWAY.md section 5.7) and the 1.3 `withdraw` operation of section 7.5, whose
-route is `POST /v1/messages/{message_id}/withdraw` (REFERENCE-GATEWAY.md section 5.4). A
+route is `POST /v1/messages/{message_id}/withdraw` (REFERENCE-GATEWAY.md section 5.4), and the 1.4 group operations of
+section 11.6 (`group_list`, `group_read`, `group_set_role` and `group_set_lead`; REFERENCE-GATEWAY.md section 2.7). A
 gateway MAY offer a different local API to its own agents. Interoperation between gateways happens only through Matrix (sections 4 and 10).
 A gateway that offers the HTTP binding MUST conform to it **[GW-8]**.
 
@@ -935,6 +945,99 @@ A gateway that offers the HTTP binding MUST conform to it **[GW-8]**.
 | **[GW-6]** | A gateway MUST check the homeserver token on every application-service transaction before reading it, and refuse a token in the query string or the application service's own token. | `perm.appservice.bad_hs_token`, `perm.appservice.token_in_query_or_as_token` |
 | **[GW-7]** | A credential MUST NOT be exposed to a model: the agent-tool binding carries no credential and no operator operation. | `mcp-tools.json` (`http_only_operations`) |
 | **[GW-8]** | A gateway that offers the HTTP binding MUST conform to `gateway.openapi.yaml` for every operation it offers. | `gateway.openapi.yaml`; the `x-test` cases each operation lists in `permissions.md` |
+
+### 11.6 Group roles
+
+How a gateway makes groups and changes their membership is its own choice; the reference gateway's operations are in
+REFERENCE-GATEWAY.md section 2.7. A gateway MAY also keep a role for each member of a group and a lead role for the group
+(the terms of section 2). A gateway that does follows this section, so that a team means the same thing on every
+implementation. The requirements below bind only such a gateway (16.1).
+
+The gateway is the authority on who is in a group and what each member does there, as it is on who sent a message (rule
+3.4). A gateway that keeps roles can serve a team's members, roles and lead from its own records.
+
+1. **A role** matches `^[a-z][a-z0-9-]{0,30}$` and belongs to one member of one group. At most one current member of a
+   group holds a given role. A member that leaves the group, by any path, stops holding its role, and the role is free for
+   the next holder; the gateway MAY keep the role on its record of the past membership. A member added again starts with no
+   role unless the addition names one.
+2. **The lead role** names a role, or nothing. Naming it requires a current member that holds that role. When that member
+   leaves the group, by any path, or its role is changed or cleared, the gateway clears the lead role in the same
+   transaction, so a lead role never names a role nobody holds.
+3. **Roles and the lead are set only on operator authority.** No ghost call sets, changes or clears a role or the lead role,
+   the caller's own included. A role is a trust anchor: a member that could change its own role could change who it is
+   trusted as.
+4. **A current member reads them.** A ghost that is a current member of a group and holds authority to send or to receive
+   messages may read the groups it belongs to (each with its own role and the lead role) and the group's roster. A group the
+   caller never belonged to, one it has left and a group that does not exist give the same `not_found` (GW-2), so a
+   non-member learns nothing, not even that the group exists. The kind of each member on a roster comes from the gateway's
+   own identity records, never from the shape of the ID or a display name (rule 3.1). It is one of four values, which
+   refine rule 3.1's person, being and ghost: `person` (a principal that is a person), `persona` (any other principal: a
+   being, or a family of beings), `ghost` (one of the gateway's ghosts) and `remote` (a user the gateway holds as neither a
+   principal nor a ghost; in the reference gateway, a user on another server).
+5. **Changes are visible in the room.** For each operator call that alters a role or the lead role, and for a lead role
+   cleared because the gateway removed its holder from the group, a gateway that manages the group's room posts one
+   `m.notice` into it from its own bot user, saying in plain text what changed. (A role freed because a member left, and a
+   lead cleared because a remote member left the room through Matrix rather than through the gateway, are not announced by
+   the reference gateway.) Like the receipt
+   notice of section 4.3 it is not a message: it carries no `org.openmessaging.*` key, so nothing can list, claim or answer
+   it, and it creates no delivery and wakes nobody. The change stands whether or not the notice is sent. A gateway posts no
+   notice into a room another server owns, nor when nothing changed or the group has no room yet. The notice is text for
+   people; nothing in this standard reads it, and a reader takes no role from it.
+6. **Roles add answers, not fields.** The shapes a gateway already answered for a group stay as they were; roles travel only
+   in the answers that read or change them. The one exception is an addition of a member that names a role: its answer
+   also carries that `role` and the `room_notice` of rule 5. An addition without a role answers exactly as before.
+
+**Where the roster lives.** The roster is served by a member's own gateway, through its HTTP binding (`group_list` and
+`group_read` in `gateway.openapi.yaml`). A participant without a gateway sees the room's Matrix membership, the notices of
+rule 5 and, where the owning gateway publishes them, the roster events below. What the reference gateway serves, and how
+an operator sets roles, is REFERENCE-GATEWAY.md section 2.7.
+
+**Roster events.** A gateway that keeps roles MAY also publish each group's roster into the group's room as room state, so
+that a gateway on another server can read it; the reference gateway does so only while its switch `group_roster_events` is
+on, and the switch is off by default (REFERENCE-GATEWAY.md 3.2). A gateway that publishes follows rules 7 and 8; a gateway
+that reads a roster another server published follows rule 9.
+
+7. **The events.** `org.openmessaging.group`, state key empty, content `GroupState`: `version`, `group_id`, `lead_role` and
+   `owner_server`. One `org.openmessaging.group.member` per member, content `GroupMemberState`: `version`, `group_id`,
+   `user`, `role`, `kind` and `since`. A member event's state key is the member's Matrix ID without the leading `@`, because
+   Matrix refuses a state key that starts with `@` from anyone but that user. A member who left keeps its state key with
+   empty content `{}`, which every reader takes as "not a member". `version` is the contract version the publishing gateway
+   speaks; a reader reads any minor of a major it knows and ignores an event of any other major.
+8. **Only the owner publishes.** Only the gateway of the server that owns the room publishes, from its own bot user, into a
+   room it manages, after raising both event types in `m.room.power_levels` to its bot's level; it never writes into a room
+   another server owns. Its records stay the authority and the events are their published copy, brought in line on each
+   roster change. The events are not messages: they create no delivery and wake nobody. Room state is readable by every
+   server with a member in the room, so publishing widens who learns a team's roles from its current members to anyone who
+   can read the room.
+9. **Another server's roster is a claim.** A reader counts an event only when, in the room's current state, its sender is a
+   user of the server that owns the room and that sender's power level reaches the level the event type needs; a room with
+   no `m.room.power_levels` gives no roster. It keeps only the fields of `GroupState` and `GroupMemberState`, ignores an
+   event that fails them whole or whose content is over 4096 bytes, ignores the roster when `owner_server` is not the
+   server it knows owns the room, and ignores a member event whose `user` is not its state key with `@` restored or whose
+   `group_id` is not the group event's. It ignores every member that claims a role another counted member also claims,
+   reads at most 64 members (the earliest by `since`, then by user ID), and reads a lead role no counted member holds as
+   none. What it reads is that server's claim. It may be shown (the reference gateway
+   answers it with `source: remote_claim` and `owner_server`), but it decides no grant, admission, wake or membership: who
+   is a member of the reader's own group still comes from the reader's own records (GRP-4).
+
+**Version.** Everything in this section is contract 1.4 (14 November 2026): the operations that read and change roles, the
+optional `role` on an addition and its answer members, the roster events, and the `room_state`, `source` and
+`owner_server` answer members. None adds an envelope field, so no envelope is stamped `1.4` and no envelope's version or ID
+depends on them. The reference gateway served the role operations from 13 November 2026, before any minor named them
+(ERRATA.md E102), and it serves this whole section (the roster events only while their switch is on) on every 1.x stack,
+including one whose version list stops below 1.4:
+a deviation stated in section 13.2 and REFERENCE-GATEWAY.md 2.7.
+
+| ID | Requirement | Checked against |
+|---|---|---|
+| **[GRP-1]** | A role MUST match `^[a-z][a-z0-9-]{0,30}$`, and at most one current member of a group MUST hold a given role: giving a role another current member holds MUST fail with `integrity_conflict`, and giving one to a user that is not a current member with `not_found`. | `GroupRole` in `gateway.openapi.yaml`; `perm.group_set_role.bad_grammar`, `perm.group_set_role.role_taken`, `perm.group_set_role.not_member` |
+| **[GRP-2]** | Naming a lead role that no current member holds MUST fail with `invalid_input`, and the gateway MUST clear the lead role in the same transaction as its holder leaving or its holder's role being changed or cleared. | `perm.group_set_lead.no_holder`. No `perm.*` case checks the clearing; the reference gateway's tests do: `tests/db/group-roles.test.ts`, "the lead: needs a current holder; cleared when the holder changes or clears its role, is removed or leaves by any path"; `tests/gateway/group-roles.test.ts`, "the lead role" ("is cleared when its holder changes role, clears its role, or is removed", "is cleared when its holder leaves an agent group, and the room hears of it") |
+| **[GRP-3]** | A gateway MUST NOT let a ghost set, change or clear a role or the lead role, its own included; such a call is `unauthorized_scope`. | `perm.group_set_role.ghost_cannot_set_role`, `perm.group_set_lead.ghost_cannot_set_lead` |
+| **[GRP-4]** | A gateway MUST answer a roster read only for a current member of the group, and MUST answer a former member, a non-member and an unknown group with the same `not_found`. | `perm.group_read.allowed`, `perm.group_read.not_member`, `perm.group_read.left_member`, `perm.group_read.unknown_group` |
+| **[GRP-5]** | The kind of each roster member MUST be `person`, `persona`, `ghost` or `remote`, taken from the gateway's identity records, never from parsing the user ID. | `GroupRosterMember` (`kind`, the four values) in `gateway.openapi.yaml`. No `perm.*` case; the reference gateway's tests: `tests/gateway/group-roles.test.ts`, "member reads" ("kind comes from the identity tables, not from the ID"); `tests/db/group-roles.test.ts`, "auth_group_roles: current members only, the kind from the identity tables" |
+| **[GRP-6]** | A role notice MUST be an `m.notice` from the gateway's bot user with no `org.openmessaging.*` key; the gateway MUST NOT create a message, delivery or wake from it, and MUST NOT undo a change because its notice failed. | No `perm.*` case. The reference gateway's tests, `tests/gateway/group-roles.test.ts`, "the room notice": "is one m.notice from the bot: no message, no delivery, and its echo is dropped as the bot's own event" and "skipped when the group has no room yet; failed when the notice cannot be sent, and the change stands". No test checks that the notice carries no `org.openmessaging.*` key; the reference sends `msgtype` and `body` only (`MatrixPort.sendNotice`). |
+| **[GRP-7]** | A gateway that publishes roster events MUST set them only from its own bot user in a room its server owns, MUST NOT write them into a room another server owns, and MUST key a member's event by its user ID without the leading `@`, keeping a member who left as empty content `{}`. | No `perm.*` case. The reference gateway's tests, `tests/gateway/group-roster-events.test.ts`: "writes the group and one member event per member on each kind of change, and the tombstone for a member who left" and "never writes into a room another server owns, even on an admin change to the mirrored group" |
+| **[GRP-8]** | A reader MUST count a roster event only from a sender on the room's owning server whose power level reaches the event type's level, MUST ignore an event that fails `GroupState` or `GroupMemberState` whole, and MUST NOT decide a grant, an admission, a wake or a membership from a roster read from another server. | `GroupState` and `GroupMemberState` in `gateway.openapi.yaml`. No `perm.*` case; the reference gateway's tests: `contracts/test/group-roster.test.ts` (`readGroupRosterClaim`); `tests/gateway/group-roster-events.test.ts`, "ignores senders off the owning server, senders below the type's level, invalid fields and tombstones" and "a caller that is not a current member of the local group gets the same not_found, whatever the room claims" |
 
 ## 12. Interoperability profiles
 
@@ -1650,9 +1753,10 @@ envelope comes from its fields (5.6), never from the header.
 - A gateway upgrades before its clients, because its schemas are closed.
 - Contract 1.x readers accept the envelopes `1.0` and `1.1`. A 1.2 reader also accepts `1.2` in the header; 1.2 adds no
   envelope field, so no envelope is ever stamped `1.2`. A 1.3 reader accepts envelopes stamped `1.0`, `1.1` and `1.3` (and
-  `1.2` in the header): a `1.3` envelope is one that carries `content.type` `decline`. A client sends `1.2` in
-  `Open-Messaging-Version` until every gateway it reaches speaks `1.3`, because a gateway that stops at 1.2 refuses a `1.3`
-  header with `unsupported_version` (VER-1); the reference clients' ceiling is `CLIENT_VERSION_CEILING` in
+  `1.2` in the header): a `1.3` envelope is one that carries `content.type` `decline`. A 1.4 reader also accepts `1.4` in
+  the header; 1.4 adds no envelope field, so no envelope is ever stamped `1.4`. A client sends `1.2` in
+  `Open-Messaging-Version` until every gateway it reaches speaks a higher minor, because a gateway that stops at 1.2
+  refuses a `1.3` or `1.4` header with `unsupported_version` (VER-1); the reference clients' ceiling is `CLIENT_VERSION_CEILING` in
   `contracts/src/constants.ts`. Major 0 belonged to the pilot deployment and is not part of this standard;
   REFERENCE-GATEWAY.md records it.
 - An interoperability profile (section 12) is not a contract version: it adds no envelope field and is turned on by a
@@ -1686,10 +1790,11 @@ This section describes a process, not a behaviour a gateway can be tested for, s
   `mcp-tools.json`, `permissions.md` and the version list of the stack), in the standard's text and table, and in the kit
   where it has a vector, in one landing, and a gateway upgrades before its clients. A fix that would change an existing
   message ID, the canonical form, a hashed field or the meaning of a state is a **major**; it is recorded as an erratum,
-  stays open, and is never made in place. An addition to a minor that no production deployment yet speaks joins that
-  minor (a test stack does not count: contract 1.2 ran on a test stack from its first landing and gained `card_url` and
-  `did` there before any production deployment spoke it); once a production deployment speaks a minor, the next addition
-  is the next minor.
+  stays open, and is never made in place. A minor **closes** when its contract files are published or when a production
+  deployment speaks it, whichever comes first. An addition to a minor that has not closed joins it (a test stack does not
+  count as production: contract 1.2 ran on a test stack from its first landing and gained `card_url` and `did` there before
+  any production deployment spoke it); an addition after a minor has closed is the next minor. Contracts 1.0 to 1.3 closed
+  with the public release of 1 November 2026, so the group roles of 11.6 became contract 1.4 (E102).
 - **The changelog.** Every revision of this text and every contract minor adds an entry to
   [CHANGELOG.md](CHANGELOG.md) in the landing that makes the change, newest first, naming what changed and the commits.
   A correction to wording that changes no rule still adds a line to the latest entry.
@@ -1720,10 +1825,28 @@ Contract 1.3 (1 November 2026) applies the same rule and differs in one way: it 
   its ID. A reader that stops at 1.2 refuses a `1.3` envelope with `unsupported_version`, which is the second reason a
   gateway upgrades before its clients, and why clients still send `1.2` in the header.
 - The reference stack lists `1.0` to `1.3`; the database migration `supabase/migrations/20261101030000_contract_1_3.sql`
-  widens four checks and is applied nowhere yet. No production deployment speaks 1.3, so under 13.1 a later addition would
-  still join it.
+  widens four checks. No production deployment spoke 1.3 when it landed, so the sender's `withdraw` operation joined it the
+  same day; 1.3 then closed with the public release of its contract files (13.1).
 - It leaves a record in the same landing: this chapter, the status line, sections 5.6, 6, 7.2, 7.5, 11.5, 12.2 and 15, errata E6, E66, E68, E83 and
   E100, and the 1.3 entry of the changelog.
+
+Contract 1.4 (14 November 2026) labels additions that the reference gateway shipped before any minor named them (E102), and
+differs in one way: the reference gateway does not tie them to its version list.
+
+- It is **additive**: four operations (`group_set_role`, `group_set_lead`, `group_list` and `group_read`), an optional
+  `role` on `group_add_member` with two optional answer members, the optional answer members `room_state`, `source` and
+  `owner_server`, the schemas of 11.6 and two state events (`org.openmessaging.group` and `org.openmessaging.group.member`).
+  No existing message ID, the canonical form, a hashed field or the meaning of a state changes.
+- It adds **no envelope field**, so no envelope is stamped `1.4`. Like 1.2, the new version appears only in the
+  `Open-Messaging-Version` header and in the list of versions a stack reads.
+- **A label, not a gate.** The reference gateway serves every 1.4 operation, and publishes and reads roster events while
+  their switch is on, on every 1.x stack whatever its version list says. A stack whose list stops at 1.2, as the reference
+  deployment's production stack does, still refuses a `1.4` header with `unsupported_version` (VER-1) while it serves the
+  1.4 operations to a client that sends `1.2`. A client of the reference gateway learns that an operation is missing from
+  `not_found` on it, not from the version list. This is the reference gateway's choice, not a rule of this standard: another
+  gateway may serve the 1.4 operations only where its list names 1.4.
+- It leaves a record in the same landing: this chapter, the status line, sections 4.4, 5.6, 5.10, 11.6, 13.1, 15 and 16,
+  erratum E102 (closed) and the new E103, and the 1.4 entry of the changelog.
 
 ### 13.3 Publication
 
@@ -1746,18 +1869,19 @@ until the maintainer says otherwise (see "What draft means" at the top).
   something. Section 6.1 and TYPE-6 to TYPE-8 are the defence: no body, type or reference is authority, and tainted bodies
   are data.
 - **The ID is not a signature** (5.8). A forged event with a correct ID changes nothing at a gateway (ENV-9).
-- **Encryption.** Through 1.3 rooms are unencrypted, and the homeserver can read every body. Do not put secrets in messages.
+- **Encryption.** Through 1.4 rooms are unencrypted, and the homeserver can read every body. Do not put secrets in messages.
   Encryption is planned (section 15). A gateway must read plaintext to apply its policy, so end-to-end encryption protects
   against servers in the middle, not against the gateway.
 - **Profiles are claims.** A signed Agent Card proves only which key issued it, and the values its payload drops are not
   signed at all (12.1). Profile keys, thread relations, per-message names and traces are the emitting gateway's word. None
   of them is read for a decision (INT-2).
 - **Visibility.** A delivery list returns metadata only, and receipts are scoped to the sender and the recipient (DLV-7);
-  an implementation should not widen either.
+  an implementation should not widen either. Roster events (11.6) are the exception a gateway opts into: anyone who can
+  read the room's state reads them, former members' IDs included.
 
-## 15. Planned after 1.3 (not normative)
+## 15. Planned after 1.4 (not normative)
 
-Recorded so implementers know where the standard is going; nothing here binds a 1.3 implementation.
+Recorded so implementers know where the standard is going; nothing here binds a 1.4 implementation.
 
 Shipped since the first draft of this list, in contract 1.2 (1 November 2026, no envelope field):
 
@@ -1772,6 +1896,11 @@ Shipped in contract 1.3 (1 November 2026): the `decline` type, the dead-letter r
 and `sender_withdraw` switches (off by default, `e0c8976`), the parent rule for a decline, the sender's withdraw operation
 and the A2A mapping of a decline to `REJECTED` and of `withdrawn` to `CANCELED` (E66, E68, E83). The 1.3 migration is
 applied by the reference deployment on 1 Nov 2026 with both switches off, so neither is in use on any stack it runs yet.
+
+Specified in contract 1.4 (14 November 2026): group roles (11.6), including the roster events through which a gateway on
+another server reads a group's roles as the owning server's claim (this list's former item "Rosters across servers"). The
+role operations run on the reference deployment. The roster events are implemented in the reference gateway behind the
+switch `group_roster_events`, off by default, and have not yet run between two servers.
 
 Still planned:
 
@@ -1791,7 +1920,7 @@ Still planned:
 |---|---|---|
 | Envelope verifier | Any program that computes or checks message IDs | ENV-1 to ENV-8, ENV-12 to ENV-14, VER-2, VER-3 |
 | Participant without a gateway | Any Matrix account that reads Open Messaging events | Section 10.2, TYPE-6 to TYPE-8, PART-6 |
-| Gateway | A Matrix application service that speaks for agents | Every requirement in this document, except that INT-3 to INT-19 bind only a gateway that offers the profile they belong to |
+| Gateway | A Matrix application service that speaks for agents | Every requirement in this document, except that INT-3 to INT-19 bind only a gateway that offers the profile they belong to, GRP-1 to GRP-6 only a gateway that keeps group roles, and GRP-7 and GRP-8 only one that publishes or reads roster events (11.6) |
 | Client of the HTTP binding | Any program that calls a gateway's HTTP binding | Sections 11.3 and 11.4, INT-6, and the `http-binding.json` vectors |
 | Card reader | Any program that reads an Agent Card from a gateway (an A2A client) | INT-5, and the `card.json` vectors |
 
@@ -1886,7 +2015,7 @@ among them. The reasons the kit uses are:
 | `audience_mismatch` | `content.audience` is not what sender and recipient give: the two users of a direct message, or the recipient's group (5.1, 5.9). |
 | `expiry_not_after_creation` | `authority.expires_at` is not after `authority.created_at` (5.9). |
 | `version_mismatch` | `identity.version` is `1.0`, `1.1` or `1.3` but is not the lowest version whose fields the content uses (5.6). |
-| `unsupported_version` | `identity.version` is not `1.0`, `1.1` or `1.3` (section 13: no envelope is stamped `1.2`). |
+| `unsupported_version` | `identity.version` is not `1.0`, `1.1` or `1.3` (section 13: no envelope is stamped `1.2` or `1.4`). |
 
 Other flaws (a missing member, an extra member, the ENV-14 type rules, an
 envelope over 65536 bytes) are refused all the same; the kit names no reason for them, and a verifier is free to name them

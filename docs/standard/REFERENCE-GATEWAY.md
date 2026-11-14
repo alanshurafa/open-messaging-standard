@@ -1,6 +1,6 @@
 # The reference gateway
 
-Status: 1 November 2026, contract 1.3. License: CC BY 4.0 for this text (`LICENSE-SPEC`), MIT for the code it describes
+Status: 14 November 2026, contract 1.4. License: CC BY 4.0 for this text (`LICENSE-SPEC`), MIT for the code it describes
 (`LICENSE`).
 
 This repository's gateway is the reference implementation of [Open Messaging](OPEN-MESSAGING.md). The standard says what
@@ -106,7 +106,55 @@ under the reserved prefix (standard section 4.4).
 ### 2.7 Groups, lineages, forks
 
 - Groups: admin-made (`group_create`) or agent-made (`agent_group_create` behind `flag.agent_rooms`, with the operator
-  always a member). A group is one recipient and one room.
+  always a member). A group is one recipient and one room. The admin renames one with `group_rename` (6 Nov 2026).
+- Group roles (13 Nov 2026, contract 1.4; standard 11.6, `docs/PROTOCOL.md` section 16). This gateway keeps them, in the columns
+  `messaging.group_members.role` and `messaging.groups.lead_role` (migration `20261113030000_group_roles`). A unique index
+  over current members holds one current holder per role; a member that leaves keeps its role on its closed membership row
+  as history, so the role is free again. A trigger clears `lead_role` in the same transaction when its holder leaves by any
+  path (admin removal, a ghost leaving its agent group, a remote member leaving the room) or its role changes.
+  - **The admin sets them**, under `admin:group`, HTTP only: `group_set_role` (`POST /v1/admin/groups/{group_id}/roles`, body
+    `{ user, role }`, `role: null` clears; a role another current member holds is `integrity_conflict`, a user who is not a
+    current member `not_found`), `group_set_lead` (`POST /v1/admin/groups/{group_id}/lead`, body `{ lead_role }`, `null`
+    clears; a role no current member holds is `invalid_input`), and `group_add_member` with the optional `role`, set in the
+    same transaction as the add (refused, and nobody added, when another current member holds it). Both role operations
+    answer `GroupRoleChange`: the roster below plus `changed` (false when the group already read that way; nothing is written
+    and no notice posted) and `room_notice`. `group_add_member` with a role adds `role` and `room_notice` to its answer; without
+    one its answer is unchanged. No ghost route takes a role.
+  - **A member reads them**, as a ghost with a live execution holding `messages:send` or `messages:receive`, whatever
+    `flag.agent_rooms` says; both are MCP tools too. `group_list` (`GET /v1/groups`) answers `GroupMembershipList`: for each
+    group the caller is a current member of, `group_id`, `name`, its own `role` and the group's `lead_role` (each `null` when
+    unset), at most 500. `group_read` (`GET /v1/groups/{group_id}`) answers `GroupRoster`: `group_id`, `name`, `lead_role`,
+    `created_at` and `members`, each `{ user, role, joined_at, kind }`, at most 64. `kind` is `person` (a person principal),
+    `persona` (any other principal), `ghost` (an enrolled ghost) or `remote`, from the identity tables; the database gives
+    `remote` to any member that is neither a ghost nor a principal. A group the caller never belonged to, has left, or that
+    does not exist is the same `not_found`. A ghost of a principal that is a member is not itself a member: it reads the group
+    only if it was added. Former members are not shown.
+  - **The room notice.** After a change, the gateway posts one `m.notice` (`msgtype` and `body` only) as the appservice bot in
+    the group's room, for example `Role set: <user> is now <role>.`, `Lead set: <role> leads the group (held by <user>).` or
+    `Lead cleared: <user> left the group, so the lead role <role> is unset.` Intake drops the bot's own events, so the notice
+    is no message, no delivery and no wake, and counts toward no agent loop cap. `room_notice` is `posted`, `skipped` (nothing
+    changed, the group has no room yet, or another server owns the room) or `failed` (logged as `group_role_notice_failed`;
+    the change stands). A lead cleared because its holder left is announced only when the removal went through
+    `group_remove_member` or `agent_group_remove_member`.
+  - **`Group` is unchanged**: every answer that carried a `Group` before carries the same members now. The roles travel only
+    in `GroupRoster`, `GroupMembershipList`, `GroupRoleChange` and the two optional members of `group_add_member`.
+  - **om-admin**: `om-admin group invite <group-id> --user <user-id> [--role <role>]`, `om-admin group set-role <group-id>
+    --user <user-id> (--role <role> | --clear)` and `om-admin group set-lead <group-id> (--role <role> | --clear)`. There is
+    no om-admin read of a roster; the admin answer of a change carries it.
+  - **On the wire only behind a switch.** The roster lives in this gateway's database and is served over this gateway's HTTP
+    and MCP surfaces. While `group_roster_events` is on (3.2) it is also published into each group room this gateway owns
+    as the roster events of standard 11.6 (rules 7 to 9), and a roster another server publishes is read as that server's
+    claim. With the switch off, which is the default, another server and a person in a Matrix client see the room's
+    membership and the notices, nothing more.
+  - **Contract 1.4, served whatever the version list says.** The role operations shipped on 13 Nov 2026 (`926d743`,
+    `78ba7b8`), and the roster events landed in code on 14 Nov 2026 (`f343486`, `97e19c7`) behind `group_roster_events`,
+    off by default and not yet released to the reference deployment; neither changed any stack's version list. Contract
+    1.4 labels them (14 Nov 2026, ERRATA.md E102). This gateway does not tie them to `OM_CONTRACT_VERSIONS`: it serves them
+    on every 1.x stack (the roster events only while their switch is on). So the reference deployment's production stack, whose list stops at `1.2`, serves
+    the 1.4 operations to a client that sends `1.2` and still refuses a `1.4` header with `unsupported_version`. This is a
+    deviation the standard states (13.2): a client of this gateway learns that an operation is missing from `not_found`, not
+    from the version list. Clients keep sending `1.2` (`CLIENT_VERSION_CEILING`), and the roster events would carry the version
+    the stack speaks (`1.2` there) once the switch is on, which a reader of any 1.x minor reads.
 - Lineages: a principal whose members are principals, with a reply policy (`all`, `any`), no store and no member grants.
 - Forks: a separate principal started from a snapshot of another's memory, with its own store, ghosts and grants and an
   origin record. No fork is planned (`docs/workflow/ROADMAP.md`, principle 4).
@@ -123,7 +171,8 @@ slice (S37).
 
 `contracts/gateway.openapi.yaml` is the HTTP surface (section 5 restates the ghost-side operations); every ghost operation
 authenticates with the ghost credential as a bearer token. `contracts/mcp-tools.json` is the model-facing subset (send, reply, list, fetch, claim, renew_lease,
-acknowledge, receipts, wake_set, whoami, memory_search, memory_read, submit_candidate and the agent group tools). The
+acknowledge, receipts, wake_set, whoami, memory_search, memory_read, submit_candidate, the agent group tools and, since
+13 Nov 2026, `group_list` and `group_read`). The
 MCP server holds the credential; the model never sees it. Enrollment, executions and admin operations are HTTP only.
 
 ### 2.10 Limits (reference values)
@@ -140,7 +189,7 @@ standard; a body that passes the standard's rules can still be refused for it).
 
 A stack is one homeserver with its server name, event key prefix and supported versions, selected by a committed file
 under `infra/stacks/<name>/stack.env` (`contracts/src/stack.ts`). The code defaults are the neutral 1.x stack:
-`open-messaging.org`, `org.openmessaging`, versions `1.0` to `1.3`, gateway bot `@openmessaging-gateway`.
+`open-messaging.org`, `org.openmessaging`, versions `1.0` to `1.4`, gateway bot `@openmessaging-gateway`.
 
 ### 3.1 The 0.x pilot stack and its aliases
 
@@ -161,9 +210,9 @@ no 1.x implementation emits them.
 A 1.x reader refuses every 0.x envelope with `unsupported_version`; the 0.x stack refuses every 1.1 type with
 `invalid_input`.
 
-### 3.2 Switches of contract 1.3
+### 3.2 Switches of contracts 1.3 and 1.4
 
-Two runtime switches guard the 1.3 behaviour; a third, `peer_liveness`, is a gateway switch outside the contract. All three are in `apps/gateway/src/runtime/flags.ts`, default off (`infra/flags.json`),
+Two runtime switches guard the 1.3 behaviour and one, `group_roster_events`, the 1.4 roster events; `peer_liveness` is a gateway switch outside the contract. All four are in `apps/gateway/src/runtime/flags.ts`, default off (`DEFAULT_FLAGS` there; `infra/flags.json` lists the first three, and a key it omits reads as its default),
 file only, and flipped alone with `scripts\flag.ps1 -Name <switch> -On` or `-Off` (the gateway reads the file without a
 restart). Everything that writes, spends, widens visibility or deletes stays off until it is flipped on its own.
 
@@ -172,6 +221,7 @@ restart). Everything that writes, spends, widens visibility or deletes stays off
 | `typed_decline` | off | On: a receiver declines a request it received with a reply of `type: decline` (standard 6.4), and the A2A facade reads a decline as `REJECTED` and any other non-report reply as `WORKING` (12.2.6). Off: `send` and `reply` with `type: decline` are `invalid_input`, as a 1.2 gateway refuses an unknown type, and the facade keeps the 1.2 reading (any reply that is not a report is `REJECTED`). It writes messages that a 1.2 reader does not know. With `matrix_threads` on (standard 12.3) a decline joins its request's thread as a report does. | `scripts\flag.ps1 -Name typed_decline -Off`. Declines already stored stay stored. |
 | `sender_withdraw` | off | On: the sender may `POST /v1/messages/{message_id}/withdraw` (standard 7.5; an MCP tool too): unclaimed deliveries end as `dead_letter`, reason `withdrawn`, and A2A `CancelTask` on an unclaimed task answers `TASK_STATE_CANCELED`. Off: the route answers like an unknown path (`not_found`) and `CancelTask` stays `-32002`. | `scripts\flag.ps1 -Name sender_withdraw -Off`. Deliveries already withdrawn stay withdrawn. |
 | `peer_liveness` | off | On: the gateway polls the `/readyz` of each peer gateway named in `OM_PEER_GATEWAYS` (`name=url` pairs; every `OM_PEER_CHECK_SECONDS`, default 60; down after `OM_PEER_DOWN_AFTER` failures, default 3) and writes one `peer_gateway_down` audit row (`alert: true`) per outage and one `peer_gateway_up` row on recovery. It alerts only: it never restarts or changes a peer. Off, or with `OM_PEER_GATEWAYS` empty, nothing is polled. No contract change and no wire effect (`apps/gateway/README.md`, "Peer gateway liveness"). | `scripts\flag.ps1 -Name peer_liveness -Off`. Audit rows already written stay. |
+| `group_roster_events` | off | The switch of the contract 1.4 roster events (standard 11.6 rules 7 to 9; docs/PROTOCOL.md section 16, points 7 to 11). Unlike the two 1.3 switches it does not depend on the stack's version list (2.7). On: in every group room this gateway owns, the appservice bot keeps `org.openmessaging.group` and one `org.openmessaging.group.member` per member (state key: the member's ID without `@`; a member who left keeps `{}`) in line with the database, after reserving both types to its own level in `m.room.power_levels`, on each roster change, at room creation and in a repair at start; `group_set_role`, `group_set_lead` and `group_add_member` answer `room_state`. `group_read` and `group_list` answer a group whose room another server owns from that server's events, marked `source: "remote_claim"` with `owner_server`: a claim that grants nothing. Off: no event or power level is written, nothing is read from room state, and every answer is byte-identical to before. It writes room state other servers read. | `scripts\flag.ps1 -Name group_roster_events -Off`. Events and power level entries already written stay; the entries a room got are in its `group_roster_restricted` line and can be set back by hand as the bot. |
 
 **Neither of the first two works on a stack until the 1.3 migration is applied.** The migration (`supabase/migrations/20261101030000_contract_1_3.sql`)
 widens the database checks that let a decline and a `withdrawn` reason be stored, and the gateway reads a stack as 1.3 only
@@ -195,7 +245,8 @@ section restates them so a client can be written without the file. Where this te
 the difference is an erratum. Every operation named here, `withdraw` apart, is unchanged between contract 1.1 and 1.3 (1.2 adds only the
 `profile` operation and the `1.2` version value; 1.3 adds the `1.3` version value, the `decline` message type, the
 dead-letter reason `withdrawn`, the grant class `memory:promote-auto` and the sender's `withdraw` operation, served only
-while its switch is on, 3.2). Operator, memory, runner, session-binding and group operations are in the
+while its switch is on, 3.2; 1.4 adds the `1.4` version value and the group operations of 2.7, with `role` on
+`group_add_member`). Operator, memory, runner, session-binding and group operations are in the
 file and not repeated.
 
 ### 5.1 Conventions

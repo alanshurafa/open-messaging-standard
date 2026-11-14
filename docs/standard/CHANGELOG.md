@@ -8,8 +8,90 @@ below are this file's labels, in the order the revisions landed. Clock times ins
 machines committed with drifting clocks, so the landing order is the order of the history, not of the stamps.
 
 The standard's version is the contract version it describes (section 13), so a revision of the text that adds no contract
-minor does not change the version. Errata numbers (E1 to E101) are never reused or renumbered; their status is in
+minor does not change the version. Errata numbers (E1 to E103) are never reused or renumbered; their status is in
 [ERRATA.md](ERRATA.md).
+
+## Contract 1.4, 14 November 2026
+
+Group roles and the roster events. A minor, additive, and a label rather than a gate (section 13.2). The maintainer's
+decision of 14 Nov 2026 ("Make it 1.4") on E102, option (b). This landing is also revision 10 of the text, draft 1.4.
+
+- **What 1.4 holds** (the role operations already served by the reference deployment; the roster events implemented in
+  the reference gateway behind `group_roster_events`, off by default, not yet released or run between two servers): the
+  operations `group_set_role`, `group_set_lead`,
+  `group_list` and `group_read`; the optional `role` on `group_add_member` with its answer members `role` and `room_notice`
+  (`AddGroupMemberResponse`); the schemas `GroupRole`, `GroupRoster`, `GroupRosterMember`, `GroupMembership`,
+  `GroupMembershipList` and `GroupRoleChange`; the roster state events `org.openmessaging.group` (`GroupState`) and
+  `org.openmessaging.group.member` (`GroupMemberState`), the `room_state` answer member (`GroupRoomState`) and the
+  remote-claim read (`source: remote_claim`, `owner_server`). Their descriptions in the contract files say "Since 1.4".
+- **Versions.** The code default lists `1.0` to `1.4`; `gateway.openapi.yaml` is `1.4.0`, and `mcp-tools.json`,
+  `envelope.schema.json` and `send-request.schema.json` name 1.4. No envelope field is new, so no envelope is stamped `1.4`
+  and no message ID moves. `CLIENT_VERSION_CEILING` stays `1.2`. The stack files under `infra/stacks/` are unchanged: the
+  reference deployment's production stack still lists `1.0` to `1.2`.
+- **A label, not a gate.** Unlike 1.3, nothing in the reference gateway is tied to the version list: it serves every 1.4
+  operation on every 1.x stack, so its behaviour on a stack listing `1.0` to `1.2` is the same before and after this
+  landing. Only the header it reads and the version it answers with follow the list. Stated as a deviation in 11.6, 13.2
+  and REFERENCE-GATEWAY.md 2.7.
+- **Kit.** The unknown-minor reject `reject_version_unknown_minor` moves from `1.4` to `1.5` (its ID is recomputed over the
+  new value); the checker's rule is unchanged, because no envelope is stamped `1.4`, and its comment says so. No other
+  vector and no pinned ID moves. The kit has no vectors for the group operations or the roster events: no kit file
+  describes an operation's answer or a room-state claim, so they are checked by the reference gateway's tests named in
+  GRP-1 to GRP-8.
+- **Text.** Title, status line and front matter (draft 1.4; contracts 1.0 to 1.4 published and stable). 4.4 lists the two roster events.
+  5.6, 5.10, 13 and 16.2: no envelope is stamped `1.4`. 11.5 names the group operations. 11.6 gains rules 7 to 9 (the
+  roster events: what they hold, that only the owning gateway's bot publishes them, and that another server's roster is a
+  claim) and GRP-7 and GRP-8, and its "Version" paragraph says 1.4. 13.1 now says when a minor closes: when its contract
+  files are published or a production deployment speaks it, whichever comes first, which settles the disagreement E102
+  found between 13.1 and the front matter. 13.2 gains the 1.4 example. 14 notes that roster events are readable by anyone
+  who can read the room. 15 moves rosters across servers from planned to specified. 16.1: GRP-7 and GRP-8 bind only a
+  gateway that publishes or reads roster events.
+- **Errata.** E102 closed. New E103, open and deferred: `toolset_create`, `reissue_ghost` and `group_rename` remain outside
+  any minor pending the maintainer's decision on a section 13 rule.
+- Commits: `b5309e6` (contracts, generated files, kit, tests) and this landing's text commit.
+
+## Standard revision 9, 14 November 2026
+
+Writes group roles, which the reference gateway has served since 13 November 2026, into the text. No contract file changes in
+this revision, and none recorded a minor when the roles shipped: see the next entry and E102.
+
+- **2.** New terms: role, lead role, roster.
+- **New 11.6, Group roles.** A gateway MAY keep a role per group member and a lead role per group. One current holder per
+  role; the lead must name a held role and is cleared with its holder; only operator authority sets either; a current member
+  with messaging authority reads them, and a non-member, a former member and an unknown group get the same `not_found`; a
+  member's kind comes from the gateway's identity records; each change made by the operator, and a lead cleared because the
+  gateway removed its holder, is announced as an `m.notice` from the bot that is no message. Requirements GRP-1 to GRP-6, each
+  checked against `perm.group_*` cases or `gateway.openapi.yaml`. The text says plainly that the roster is served by a
+  member's own gateway and is not on the Matrix wire in this version.
+- **15.** "Still planned" gains rosters across servers (the owning gateway publishing the roster as room state, read as that
+  server's claim; no event type defined).
+- **16.1.** GRP-1 to GRP-6 bind only a gateway that keeps group roles.
+- `REFERENCE-GATEWAY.md` 2.7: the role columns, the admin operations, the two member reads, the room notice, the om-admin
+  commands, and `group_rename`; 2.9 lists `group_list` and `group_read` among the MCP tools.
+- **Errata.** New E102, open and deferred: the role operations shipped without a contract minor, and the front matter and
+  13.1 disagree on where such an addition goes.
+- **Review corrections** (branch `team/orchestrator/orchestrator-58`, no rule added): 11.6 no longer says a team needs nothing
+  outside the gateway; rule 4, GRP-5 and the roster term name the four kinds and relate them to rule 3.1; rule 6 names the
+  one changed answer (an addition with a role); GRP-2, GRP-5 and GRP-6 cite the reference gateway's tests by name and say
+  where no `perm.*` case exists.
+- Commits: this revision's branch `team/orchestrator/orchestrator-55` (`2638116`, `1c4416f`, `1fb89f5`); the code it describes is `926d743`, `78ba7b8` and
+  `6c5732e`.
+
+## Group roles in the reference gateway, 13 November 2026 (no contract minor recorded)
+
+Not a contract minor entry: none was made. Recorded here because 13.1 asks for one for every added operation, and the
+landing that added these did not write it.
+
+- Two admin operations, `group_set_role` and `group_set_lead`, and an optional `role` on `group_add_member` (whose answer is
+  now `AddGroupMemberResponse`, the `Group` fields plus `role` and `room_notice` when a role was named).
+- Two ghost operations, also MCP tools, `group_list` and `group_read`, answering `GroupMembershipList` and `GroupRoster`.
+- The migration `supabase/migrations/20261113030000_group_roles.sql`, applied on the reference deployment's production
+  database on 13 Nov 2026; the gateway was released at `6c5732e` the same night.
+- 16 new `perm.*` cases. No envelope field, no state, no message type: no envelope's version or ID changes.
+- **Version label on the wire today:** none of its own (labelled contract 1.4 the next day; see that entry). The production stack file lists `1.0` to `1.2`, clients send
+  `Open-Messaging-Version: 1.2`, and the generated `gateway.openapi.yaml` (`info.version` `1.3.0`) lists the operations. The
+  correct record is the maintainer's decision (E102).
+- Commits: `926d743` (migration and its tests), `78ba7b8` (gateway, contracts, admin CLI, `docs/PROTOCOL.md` section 16),
+  `6c5732e` (pins for the hosted owner tool).
 
 ## Publication: draft 1.3, first public release
 

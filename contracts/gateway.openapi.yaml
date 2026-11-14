@@ -3,8 +3,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Open Messaging gateway
-  version: 1.3.0
-  summary: HTTP contract v1.3 of the Open Messaging gateway (0.1 frozen at G1, additive minors to 0.2; 1.0 names the server and the event keys from the stack, S27).
+  version: 1.4.0
+  summary: HTTP contract v1.4 of the Open Messaging gateway (0.1 frozen at G1, additive minors to 0.2; 1.0 names the server and the event keys from the stack, S27).
   description: |-
     Universal messaging for humans, agents, ghosts and forks. The gateway is a Matrix application service; this is its HTTP surface.
 
@@ -14,7 +14,7 @@ info:
 
     Requests are judged in a fixed order and the first failing step decides the error: version, credential, lease, size, schema, class grant, resource, idempotency (see permissions.md, "Order of checks"). Reauthorisation always runs before the idempotency lookup, so a revoked ghost never gets an original result back.
 
-    Contract version 1.3. An unsupported major version fails closed; minor changes are additive.
+    Contract version 1.4. An unsupported major version fails closed; minor changes are additive.
 
     x-permission lists the grants of which the caller needs any one (or the token credential / enrollment_code). x-test lists the test names defined in permissions.md.
 
@@ -3574,6 +3574,107 @@ paths:
       x-surfaces:
         - http
       x-idempotency: natural
+  /v1/admin/ghosts/{ghost_id}/reissue:
+    post:
+      operationId: reissue_ghost
+      summary: Re-issue a credential for an existing ghost
+      description: Issues a one-use code bound to one ghost that already joined. The ghost's own session redeems it through join and gets a new credential for the same ghost; its old credential is revoked and its executions fenced, and its grants, rooms and queued deliveries carry over. A revoked ghost comes back only with restore. A new reissue supersedes an unused one.
+      tags:
+        - admin
+      parameters:
+        - name: ghost_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GhostId'
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReissueGhostRequest'
+      responses:
+        '201':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReissueGhostResponse'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - adminCredential: []
+      x-permission:
+        - admin:enroll
+      x-test:
+        - perm.reissue_ghost.allowed
+        - perm.reissue_ghost.other_session_refused
+        - perm.reissue_ghost.revoked_needs_restore
+        - perm.reissue_ghost.restore_revoked
+        - perm.reissue_ghost.ghost_cannot_reissue
+        - perm.reissue_ghost.unknown_ghost
+      x-auth: admin
+      x-surfaces:
+        - http
+      x-idempotency: none
   /v1/admin/forks:
     post:
       operationId: create_fork
@@ -4195,6 +4296,114 @@ paths:
       x-surfaces:
         - http
       x-idempotency: key
+  /v1/admin/groups/{group_id}/rename:
+    post:
+      operationId: group_rename
+      summary: Rename a group
+      description: 'Changes the stored name of a group made by group_create or agent_group_create. Membership, grants, messages and the group ID are untouched. While the runtime switch room_names is on, the group''s room takes the new automatic name (Team · <name> or Agents · <name>) only when its current name is the automatic name of the old one: a name a person set is never changed, and with the switch off the room keeps its member-list name, which a rename does not change. The rename stands even when the room step fails; room_name says what happened to the room (absent on a replay, which never touches the room). The same idempotency key with the same group and name returns the renamed group (200, replayed); with another group or name it is integrity_conflict. A gateway or database without this operation answers not_found.'
+      tags:
+        - admin
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenameGroupRequest'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenameGroupResponse'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '409':
+          description: 'Error. code is one of: integrity_conflict.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - adminCredential: []
+      x-permission:
+        - admin:group
+      x-test:
+        - perm.group_rename.allowed
+        - perm.group_rename.ghost_cannot_rename
+        - perm.group_rename.unknown_group
+        - perm.group_rename.replay_different_payload
+      x-auth: admin
+      x-surfaces:
+        - http
+      x-idempotency: key
   /v1/admin/groups/{group_id}/members:
     post:
       operationId: group_add_member
@@ -4224,7 +4433,227 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Group'
+                $ref: '#/components/schemas/AddGroupMemberResponse'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '409':
+          description: 'Error. code is one of: integrity_conflict.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - adminCredential: []
+      x-permission:
+        - admin:group
+      x-test:
+        - perm.group_add_member.allowed
+        - perm.group_add_member.ghost_cannot_add
+        - perm.group_add_member.no_history_access
+        - perm.group_add_member.unknown_user
+        - perm.group_add_member.with_role
+        - perm.group_add_member.role_taken
+        - perm.group_add_member.ghost_with_groups_create
+      x-auth: admin
+      x-surfaces:
+        - http
+      x-idempotency: natural
+  /v1/admin/groups/{group_id}/roles:
+    post:
+      operationId: group_set_role
+      summary: Set or clear a member's role
+      description: 'Since 1.4. Sets the role of a current member of a group, or clears it with role null. At most one current member holds a role: a role another current member holds is integrity_conflict, and a user who is not a current member is not_found. When the member held the group''s lead role, changing or clearing its role clears lead_role in the same transaction. Setting the role the member already holds changes nothing (changed false). The gateway then posts an m.notice in the group''s Matrix room as the appservice bot (no message, no delivery, no wake); the change stands when the notice fails, and room_notice says what happened. While the gateway publishes roster events (switch group_roster_events, off by default) it also rewrites the room''s <prefix>.group and <prefix>.group.member state events as the bot, and room_state says what that did; the change stands when it fails. Repeating the call is safe.'
+      tags:
+        - admin
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetGroupRoleRequest'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRoleChange'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '409':
+          description: 'Error. code is one of: integrity_conflict.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - adminCredential: []
+      x-permission:
+        - admin:group
+      x-test:
+        - perm.group_set_role.allowed
+        - perm.group_set_role.ghost_cannot_set_role
+        - perm.group_set_role.role_taken
+        - perm.group_set_role.not_member
+        - perm.group_set_role.bad_grammar
+      x-auth: admin
+      x-surfaces:
+        - http
+      x-idempotency: natural
+  /v1/admin/groups/{group_id}/lead:
+    post:
+      operationId: group_set_lead
+      summary: Set or clear the group's lead role
+      description: Since 1.4. Names the role that leads the group, or clears it with lead_role null. Setting needs a current member that holds the role (invalid_input otherwise). The server clears lead_role by itself when that member leaves or its role changes. The same room notice and room state as group_set_role. Repeating the call is safe.
+      tags:
+        - admin
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetGroupLeadRequest'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRoleChange'
         '400':
           description: 'Error. code is one of: invalid_input, unsupported_version.'
           content:
@@ -4286,11 +4715,9 @@ paths:
       x-permission:
         - admin:group
       x-test:
-        - perm.group_add_member.allowed
-        - perm.group_add_member.ghost_cannot_add
-        - perm.group_add_member.no_history_access
-        - perm.group_add_member.unknown_user
-        - perm.group_add_member.ghost_with_groups_create
+        - perm.group_set_lead.allowed
+        - perm.group_set_lead.ghost_cannot_set_lead
+        - perm.group_set_lead.no_holder
       x-auth: admin
       x-surfaces:
         - http
@@ -4509,6 +4936,94 @@ paths:
         - http
         - mcp
       x-idempotency: key
+    get:
+      operationId: group_list
+      summary: List your groups
+      description: 'Since 1.4. The groups the caller is a current member of, each with its name, the caller''s own role and the group''s lead role (null when unset). Any ghost holding messages:send or messages:receive may call it; it is not behind flag.agent_rooms. A group the caller has left is not listed. While switch group_roster_events is on, a group whose room another server owns takes its role and lead_role from that server''s roster events in the room, marked source remote_claim and owner_server: that server''s claim, never authority.'
+      tags:
+        - messaging
+      parameters:
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/ContractVersion'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupMembershipList'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '409':
+          description: 'Error. code is one of: lease_fenced.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - ghostCredential: []
+      x-permission:
+        - messages:receive
+        - messages:send
+      x-test:
+        - perm.group_list.allowed
+        - perm.group_list.no_messaging_grant
+      x-auth: ghost
+      x-surfaces:
+        - http
+        - mcp
+      x-idempotency: natural
   /v1/groups/{group_id}/members:
     post:
       operationId: agent_group_add_member
@@ -4732,6 +5247,111 @@ paths:
         - perm.agent_group_remove_member.not_member
         - perm.agent_group_remove_member.switch_off
         - perm.agent_group_remove_member.no_grant
+      x-auth: ghost
+      x-surfaces:
+        - http
+        - mcp
+      x-idempotency: natural
+  /v1/groups/{group_id}:
+    get:
+      operationId: group_read
+      summary: Read who is in a group
+      description: 'Since 1.4. A group the caller is a current member of: its name, lead role, creation time and current members, each with role, joined_at and kind (person, persona, ghost or remote, from the server''s identity tables). A group the caller never belonged to, one it has left and an unknown group all answer the same not_found. Any ghost holding messages:send or messages:receive may call it; it is not behind flag.agent_rooms. Joining does not reveal former members. While switch group_roster_events is on, a group whose room another server owns is answered from that server''s roster events in the room (lead role and members; a member of this server keeps the kind this server''s tables give), marked source remote_claim and owner_server: that server''s claim, never authority. Without a valid roster event there, the answer is the usual one.'
+      tags:
+        - messaging
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/ContractVersion'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupRoster'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '409':
+          description: 'Error. code is one of: lease_fenced.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - ghostCredential: []
+      x-permission:
+        - messages:receive
+        - messages:send
+      x-test:
+        - perm.group_read.allowed
+        - perm.group_read.not_member
+        - perm.group_read.left_member
+        - perm.group_read.unknown_group
       x-auth: ghost
       x-surfaces:
         - http
@@ -7223,11 +7843,11 @@ components:
       name: Open-Messaging-Version
       in: header
       required: false
-      description: 'Contract version the client speaks, "<major>.<minor>". Defaults to 1.3. Only versions this build knows are accepted: an unsupported major and an unknown newer minor are both unsupported_version.'
+      description: 'Contract version the client speaks, "<major>.<minor>". Defaults to 1.4. Only versions this build knows are accepted: an unsupported major and an unknown newer minor are both unsupported_version.'
       schema:
         type: string
         pattern: ^\d+\.\d+$
-        default: '1.3'
+        default: '1.4'
   schemas:
     Timestamp:
       type: string
@@ -7634,6 +8254,7 @@ components:
             - '1.1'
             - '1.2'
             - '1.3'
+            - '1.4'
           description: 'The contract version the envelope was accepted under: the lowest supported version whose fields it uses (0.1 unless content.type or content.source is present, then 0.2), so a 0.1 message keeps its ID under every later minor. A reader accepts only versions it knows.'
         type:
           type: string
@@ -7842,8 +8463,8 @@ components:
       additionalProperties: false
     Envelope:
       type: object
-      title: Open Messaging envelope v1.3
-      description: 'The accepted, immutable message envelope. Produced only by the gateway. The message ID is computed over this object with identity.id and provenance removed. Accepts every supported version (1.0, 1.1, 1.2, 1.3): a 1.0 envelope has no content.type, content.source, content.mentions or content.mention_room.'
+      title: Open Messaging envelope v1.4
+      description: 'The accepted, immutable message envelope. Produced only by the gateway. The message ID is computed over this object with identity.id and provenance removed. Accepts every supported version (1.0, 1.1, 1.2, 1.3, 1.4): a 1.0 envelope has no content.type, content.source, content.mentions or content.mention_room.'
       properties:
         identity:
           $ref: '#/components/schemas/EnvelopeIdentity'
@@ -7861,7 +8482,7 @@ components:
       additionalProperties: false
     EnvelopeWire:
       type: object
-      title: Open Messaging envelope v1.3, wire form
+      title: Open Messaging envelope v1.4, wire form
       description: 'The envelope without provenance: what travels inside the Matrix event content (the Matrix event ID depends on it, so provenance cannot be in it). A receiver can recompute and check identity.id from this form alone.'
       properties:
         identity:
@@ -7877,7 +8498,7 @@ components:
       additionalProperties: false
     SendRequest:
       type: object
-      title: Open Messaging send request v1.3
+      title: Open Messaging send request v1.4
       description: 'What a client may submit. It carries no sender, principal, user, execution, epoch, created_at, id, audience, conversation, provenance, trust level, policy version or receipt state: the server derives those, and a request that includes any of them fails with invalid_input. type and source are 0.2 fields: a mirror is accepted only to a recipient of kind user whose principal is a person and only with a source. The body is also refused (invalid_input) when it holds a run of more than 8 consecutive combining marks (Unicode category M) on one character: a limit of the reference gateway, not of the envelope, so an envelope with such a body still verifies.'
       properties:
         recipient:
@@ -9846,6 +10467,54 @@ components:
         - revoked_at
         - executions_fenced
       additionalProperties: false
+    ReissueGhostRequest:
+      type: object
+      description: 'Re-issue a credential for a ghost that already joined (4 Nov 2026). A session joins at most once, so a session whose credential was lost had no way back. The answer is a one-use code; the ghost''s OWN session redeems it through join, which revokes the ghost''s live credential, fences its executions and returns a new credential for the same ghost: grants, rooms and queued deliveries carry over.'
+      properties:
+        restore:
+          description: 'Bring a revoked ghost back. Without it a revoked ghost is invalid_input. A restore code works only if the ghost was revoked before the code was issued: a later revoke wins.'
+          type: boolean
+          default: false
+        ttl_seconds:
+          description: How long the code stays valid, 60 to 900 seconds.
+          type: integer
+          minimum: 60
+          maximum: 900
+          default: 900
+      additionalProperties: false
+    ReissueGhostResponse:
+      type: object
+      properties:
+        reissue_id:
+          type: string
+          pattern: ^rei_[A-Za-z0-9_-]{8,64}$
+        ghost:
+          $ref: '#/components/schemas/GhostId'
+        session_id:
+          description: 'The only session that can redeem the code: the one the ghost is named after.'
+          $ref: '#/components/schemas/SessionId'
+        status:
+          description: The ghost status when the code was issued; a revoked ghost comes back at redemption only with restore.
+          type: string
+          enum:
+            - active
+            - revoked
+        restore:
+          type: boolean
+        code:
+          description: Single-use code, shown once, stored hashed. Redeem it with join and the session_id above. A new reissue supersedes an unused one.
+          $ref: '#/components/schemas/EnrollmentCode'
+        code_expires_at:
+          $ref: '#/components/schemas/Timestamp'
+      required:
+        - reissue_id
+        - ghost
+        - session_id
+        - status
+        - restore
+        - code
+        - code_expires_at
+      additionalProperties: false
     RevokeGrantRequest:
       type: object
       properties:
@@ -10101,13 +10770,355 @@ components:
         - created_by
         - created_at
       additionalProperties: false
+    GroupRole:
+      description: 'Since 1.4. A member''s role in one group: a lowercase letter, then up to 30 lowercase letters, digits or hyphens. At most one current member of a group holds a role.'
+      type: string
+      pattern: ^[a-z][a-z0-9-]{0,30}$
     AddGroupMemberRequest:
       type: object
       properties:
         user:
           $ref: '#/components/schemas/UserId'
+        role:
+          description: 'Since 1.4. Group roles: the role the member holds from now on, set in the same transaction as the add. Refused (integrity_conflict) when another current member holds it; nothing is added then.'
+          $ref: '#/components/schemas/GroupRole'
       required:
         - user
+      additionalProperties: false
+    GroupRoomState:
+      description: 'Since 1.4. The <prefix>.group and <prefix>.group.member state events (and the power levels that reserve them for the bot) the gateway keeps in the group''s room, as the appservice bot. posted: the room carries the roster as the database reads after the change, whether this call wrote it or found it already there (for example when the add created the room and the room creation published it). skipped: the roster is not published in that room: the group has no room yet, another server owns the room, the room is under a membership hold, or the bot lacks the power to reserve the types (logged with the reason). failed: a write failed; the change itself stands, and the next change or the start-time repair writes it again.'
+      type: string
+      enum:
+        - posted
+        - skipped
+        - failed
+    AddGroupMemberResponse:
+      type: object
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMember'
+          maxItems: 64
+        created_by:
+          $ref: '#/components/schemas/PrincipalId'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        role:
+          description: 'Since 1.4. Present only when the request named a role: the role the member now holds.'
+          $ref: '#/components/schemas/GroupRole'
+        room_notice:
+          description: 'Since 1.4. The m.notice the gateway posts in the group''s Matrix room for a role or lead change, as the appservice bot: no message, no delivery, no wake. posted: it was sent. skipped: nothing changed, the group has no room yet, or another server owns the room. failed: the notice could not be sent; the change itself stands.'
+          type: string
+          enum:
+            - posted
+            - skipped
+            - failed
+        room_state:
+          description: Since 1.4. Present only while the gateway publishes roster events (switch group_roster_events).
+          $ref: '#/components/schemas/GroupRoomState'
+      required:
+        - group_id
+        - name
+        - members
+        - created_by
+        - created_at
+      additionalProperties: false
+    GroupRosterMember:
+      type: object
+      description: Since 1.4. One current member of a group, as group_read and the role answers give it.
+      properties:
+        user:
+          $ref: '#/components/schemas/UserId'
+        role:
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        joined_at:
+          $ref: '#/components/schemas/Timestamp'
+        kind:
+          description: 'From the server''s identity tables, never from the ID: person (a person principal), persona (another principal, such as Samantha), ghost (an enrolled ghost), remote (a user on another server).'
+          type: string
+          enum:
+            - person
+            - persona
+            - ghost
+            - remote
+      required:
+        - user
+        - role
+        - joined_at
+        - kind
+      additionalProperties: false
+    GroupRoster:
+      type: object
+      description: Since 1.4. A group and its current members, as group_read answers it.
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        lead_role:
+          description: The role that leads the group, or null. Cleared by the server when its holder leaves or its role changes.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupRosterMember'
+          maxItems: 64
+        source:
+          description: 'Since 1.4. Absent (or local): built from this gateway''s own rows. remote_claim: read from the <prefix>.group and <prefix>.group.member state events another server''s gateway set in a room that server owns, as this gateway''s homeserver holds them: that server''s claim, never authority here. Only events sent by a user on the owning server whose power level reaches the event type''s level are read; an invalid event is ignored whole.'
+          type: string
+          enum:
+            - local
+            - remote_claim
+        owner_server:
+          description: 'Present with source remote_claim: the server that owns the room and made the claim.'
+          $ref: '#/components/schemas/ServerName'
+      required:
+        - group_id
+        - name
+        - lead_role
+        - created_at
+        - members
+      additionalProperties: false
+    GroupMembership:
+      type: object
+      description: Since 1.4. One group the caller is a current member of, with its own role and the lead role.
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        role:
+          description: The caller's own role in the group, or null.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        lead_role:
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        source:
+          description: 'Since 1.4. Absent (or local): built from this gateway''s own rows. remote_claim: read from the <prefix>.group and <prefix>.group.member state events another server''s gateway set in a room that server owns, as this gateway''s homeserver holds them: that server''s claim, never authority here. Only events sent by a user on the owning server whose power level reaches the event type''s level are read; an invalid event is ignored whole.'
+          type: string
+          enum:
+            - local
+            - remote_claim
+        owner_server:
+          description: 'Present with source remote_claim: the server that owns the room and made the claim.'
+          $ref: '#/components/schemas/ServerName'
+      required:
+        - group_id
+        - name
+        - role
+        - lead_role
+      additionalProperties: false
+    GroupMembershipList:
+      type: object
+      description: Since 1.4. The answer of group_list.
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMembership'
+          maxItems: 500
+      required:
+        - items
+      additionalProperties: false
+    SetGroupRoleRequest:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/UserId'
+        role:
+          description: The role to hold, or null to clear the member's role.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+      required:
+        - user
+        - role
+      additionalProperties: false
+    SetGroupLeadRequest:
+      type: object
+      properties:
+        lead_role:
+          description: The role that leads the group (a current member must hold it), or null to clear.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+      required:
+        - lead_role
+      additionalProperties: false
+    GroupRoleChange:
+      type: object
+      description: Since 1.4. The group as it reads after group_set_role or group_set_lead, and what the change did in the room.
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        lead_role:
+          description: The role that leads the group, or null. Cleared by the server when its holder leaves or its role changes.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupRosterMember'
+          maxItems: 64
+        changed:
+          description: 'False when the group already read this way: nothing was written and no notice was posted.'
+          type: boolean
+        room_notice:
+          description: 'Since 1.4. The m.notice the gateway posts in the group''s Matrix room for a role or lead change, as the appservice bot: no message, no delivery, no wake. posted: it was sent. skipped: nothing changed, the group has no room yet, or another server owns the room. failed: the notice could not be sent; the change itself stands.'
+          type: string
+          enum:
+            - posted
+            - skipped
+            - failed
+        room_state:
+          description: Since 1.4. Present only while the gateway publishes roster events (switch group_roster_events).
+          $ref: '#/components/schemas/GroupRoomState'
+      required:
+        - group_id
+        - name
+        - lead_role
+        - created_at
+        - members
+        - changed
+        - room_notice
+      additionalProperties: false
+    GroupState:
+      type: object
+      description: 'Since 1.4. Group roster events: the content of the <prefix>.group state event (state key empty) in a group''s room, set by the appservice bot of the server that owns the room on every roster change. The bot raises the type to its own power level in the room''s m.room.power_levels events map; a reader on another server trusts any user of the owning server whose power reaches that level. Read from another server it is that server''s claim: it may be shown, and it grants, admits and wakes nothing.'
+      properties:
+        version:
+          type: string
+          pattern: ^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$
+          description: The contract version of the gateway that set the event, for example 1.2.
+        group_id:
+          description: The group's ID on the owning server. Another server's gateway keeps its own ID for the group it mirrors.
+          $ref: '#/components/schemas/GroupId'
+        lead_role:
+          description: The role that leads the group, or null.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        owner_server:
+          description: 'The server whose gateway owns the room and set the event: the sender''s server.'
+          $ref: '#/components/schemas/ServerName'
+      required:
+        - version
+        - group_id
+        - lead_role
+        - owner_server
+      additionalProperties: false
+    GroupMemberState:
+      type: object
+      description: 'Since 1.4. Group roster events: the content of one <prefix>.group.member state event, one per member ever published in the room, set by the owning server''s appservice bot. A member who left keeps its state key with empty content {} (the tombstone), which a reader treats as not a member. Never authority on another server.'
+      properties:
+        version:
+          type: string
+          pattern: ^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})$
+          description: The contract version of the gateway that set the event, for example 1.2.
+        group_id:
+          description: 'The group''s ID on the owning server: the same value as the room''s <prefix>.group event.'
+          $ref: '#/components/schemas/GroupId'
+        user:
+          description: The member. The state key is this ID without its leading "@" (Matrix refuses a state key starting with "@" from anyone but that user).
+          $ref: '#/components/schemas/UserId'
+        role:
+          description: The member's role, or null.
+          anyOf:
+            - $ref: '#/components/schemas/GroupRole'
+            - type: 'null'
+        kind:
+          description: 'From the server''s identity tables, never from the ID: person (a person principal), persona (another principal, such as Samantha), ghost (an enrolled ghost), remote (a user on another server).'
+          type: string
+          enum:
+            - person
+            - persona
+            - ghost
+            - remote
+        since:
+          description: When the member's current membership began on the owning server.
+          $ref: '#/components/schemas/Timestamp'
+      required:
+        - version
+        - group_id
+        - user
+        - role
+        - kind
+        - since
+      additionalProperties: false
+    RenameGroupRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        idempotency_key:
+          $ref: '#/components/schemas/IdempotencyKey'
+      required:
+        - name
+        - idempotency_key
+      additionalProperties: false
+    RenameGroupResponse:
+      type: object
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/GroupMember'
+          maxItems: 64
+        created_by:
+          $ref: '#/components/schemas/PrincipalId'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        room_name:
+          description: 'What the rename did to the group''s Matrix room. renamed: it carried the old automatic name and now carries the new one. kept_manual: its name was not the old automatic one (a person set it), so it was left alone. switch_off: room_names is off, so the room keeps its member-list name. no_room: the group has no room yet (one is made at its first send, under the new name). remote: another server owns the room. failed: the room could not be read or renamed; the rename itself stands. Absent on a replay.'
+          type: string
+          enum:
+            - renamed
+            - kept_manual
+            - switch_off
+            - no_room
+            - remote
+            - failed
+      required:
+        - group_id
+        - name
+        - members
+        - created_by
+        - created_at
       additionalProperties: false
     AgentGroupMemberRequest:
       type: object

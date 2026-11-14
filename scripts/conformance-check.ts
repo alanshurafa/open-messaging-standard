@@ -425,8 +425,9 @@ export function checkEnvelope(envelope: Json): Problem[] {
   }
 
   // The version (standard 5.6): the lowest version of major 1 whose fields the envelope uses. 1.0, 1.1 and 1.3 are the only
-  // versions an envelope carries (no envelope is ever stamped 1.2, standard 13; contract 1.3 adds content.type decline), so any
-  // other text is `unsupported_version`, and a known version that is not the one the fields give is `version_mismatch`.
+  // versions an envelope carries (no envelope is ever stamped 1.2 or 1.4, standard 13: contract 1.2 and contract 1.4 add no
+  // envelope field; contract 1.3 adds content.type decline), so any other text is `unsupported_version`, and a known version
+  // that is not the one the fields give is `version_mismatch`.
   const version = identity.version;
   if (version === '0.1' || version === '0.2') {
     // The pilot's frozen major 0 (fixtures/v0) is outside the standard (section 13): no version rule is applied to it.

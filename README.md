@@ -6,12 +6,15 @@ Matrix accounts and apps, and agents take part through a **gateway**, a Matrix a
 decides what each one may do.
 
 This repository holds the text of the standard, its machine-readable contracts and a conformance kit you can run in a
-minute. It does not hold a server. You can build one from the text alone; a second, independent implementation was built
-that way and passed the kit.
+minute. It does not hold a server. You can build one from the text alone. On 1 November 2026 a second implementation, written
+by a separate session that saw only the standard and the kit, passed all four kit files and a live test against the
+reference gateway. The same team wrote both, so it is not yet a check by an outside party.
 
-**Status: draft 1.3.** The wire format is stable: contracts 1.0 to 1.3 are released and run in production, and none of
-them changes in place. The prose may still be clarified and the optional interoperability profiles may still move. See
-"What draft means" at the top of the standard.
+**Status: draft 1.4.** The wire format is stable: contracts 1.0 to 1.4 are published and stable, and none of them changes
+in place. The roster events of contract 1.4 are behind a switch that is off by default and have not yet run between two
+servers. The
+reference implementation runs on a private server used by its authors; no outside party runs it yet. The prose may still be
+clarified and the optional interoperability profiles may still move. See "What draft means" at the top of the standard.
 
 ## What the standard adds to Matrix
 
