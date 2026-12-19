@@ -3,8 +3,8 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Open Messaging gateway
-  version: 1.4.0
-  summary: HTTP contract v1.4 of the Open Messaging gateway (0.1 frozen at G1, additive minors to 0.2; 1.0 names the server and the event keys from the stack, S27).
+  version: 1.5.0
+  summary: HTTP contract v1.5 of the Open Messaging gateway.
   description: |-
     Universal messaging for humans, agents, ghosts and forks. The gateway is a Matrix application service; this is its HTTP surface.
 
@@ -14,7 +14,7 @@ info:
 
     Requests are judged in a fixed order and the first failing step decides the error: version, credential, lease, size, schema, class grant, resource, idempotency (see permissions.md, "Order of checks"). Reauthorisation always runs before the idempotency lookup, so a revoked ghost never gets an original result back.
 
-    Contract version 1.4. An unsupported major version fails closed; minor changes are additive.
+    Contract version 1.5. An unsupported major version fails closed; minor changes are additive.
 
     x-permission lists the grants of which the caller needs any one (or the token credential / enrollment_code). x-test lists the test names defined in permissions.md.
 
@@ -3578,7 +3578,7 @@ paths:
     post:
       operationId: reissue_ghost
       summary: Re-issue a credential for an existing ghost
-      description: Issues a one-use code bound to one ghost that already joined. The ghost's own session redeems it through join and gets a new credential for the same ghost; its old credential is revoked and its executions fenced, and its grants, rooms and queued deliveries carry over. A revoked ghost comes back only with restore. A new reissue supersedes an unused one.
+      description: Since 1.5 (E103). Issues a one-use code bound to one ghost that already joined. The ghost's own session redeems it through join and gets a new credential for the same ghost; its old credential is revoked and its executions fenced, and its grants, rooms and queued deliveries carry over. A revoked ghost comes back only with restore. A new reissue supersedes an unused one.
       tags:
         - admin
       parameters:
@@ -4300,7 +4300,7 @@ paths:
     post:
       operationId: group_rename
       summary: Rename a group
-      description: 'Changes the stored name of a group made by group_create or agent_group_create. Membership, grants, messages and the group ID are untouched. While the runtime switch room_names is on, the group''s room takes the new automatic name (Team · <name> or Agents · <name>) only when its current name is the automatic name of the old one: a name a person set is never changed, and with the switch off the room keeps its member-list name, which a rename does not change. The rename stands even when the room step fails; room_name says what happened to the room (absent on a replay, which never touches the room). The same idempotency key with the same group and name returns the renamed group (200, replayed); with another group or name it is integrity_conflict. A gateway or database without this operation answers not_found.'
+      description: 'Since 1.5 (E103). Changes the stored name of a group made by group_create or agent_group_create. Membership, grants, messages and the group ID are untouched. While the runtime switch room_names is on, the group''s room takes the new automatic name (Team · <name> or Agents · <name>) only when its current name is the automatic name of the old one: a name a person set is never changed, and with the switch off the room keeps its member-list name, which a rename does not change. The rename stands even when the room step fails; room_name says what happened to the room (absent on a replay, which never touches the room). The same idempotency key with the same group and name returns the renamed group (200, replayed); with another group or name it is integrity_conflict. A gateway or database without this operation answers not_found.'
       tags:
         - admin
       parameters:
@@ -4722,6 +4722,103 @@ paths:
       x-surfaces:
         - http
       x-idempotency: natural
+  /v1/admin/groups/{group_id}/notice:
+    post:
+      operationId: group_notice
+      summary: Post a notice in a group's room
+      description: 'Since 1.5. Posts one plain m.notice in the group''s Matrix room as the appservice bot, the way role notices are posted: no message, no delivery, no wake, and it counts toward no agent limit. A group has no room until its first send; this call makes its conversation and room first (room_created true), with every current member invited. A room another server owns is skipped. The answer carries the server''s agent wake limit (hop_cap). Not idempotent: each call posts one notice.'
+      tags:
+        - admin
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GroupId'
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GroupNoticeRequest'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupNoticeResponse'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - adminCredential: []
+      x-permission:
+        - admin:group
+      x-test:
+        - perm.group_notice.allowed
+        - perm.group_notice.ghost_cannot_post_notice
+      x-auth: admin
+      x-surfaces:
+        - http
+      x-idempotency: none
   /v1/admin/groups/{group_id}/members/{user_id}:
     delete:
       operationId: group_remove_member
@@ -5356,6 +5453,215 @@ paths:
       x-surfaces:
         - http
         - mcp
+      x-idempotency: natural
+  /v1/groups/{group_id}/decisions:
+    get:
+      operationId: decisions_read
+      summary: Read the owner's decisions on one message
+      description: 'Since 1.5. One complete read of the gateway''s record of the stack''s human principal''s decisions (standard 11.8) about one target message of the group: every row whose target is that message, and every group-level revoke row (revoke_all and its withdrawals) accepted at or after the target''s own accepted time, in committed order (seq), each with the principal and group the gateway stamped, returned as evidence. The answer carries the gateway''s verdict on the target (DecisionVerdict), computed in the same snapshot from the epoch state: a client uses it and never reduces the rows itself, and its only own check is the target digest. The answer states its boundary: the current epoch, through_seq (the highest committed seq in the group in this snapshot), retained_from, the target''s accepted time and the gateway''s own time (as_of). It reads the record, not the caller''s deliveries, so it does not depend on when the caller joined and works after the message bodies have expired. No pagination: the rows come whole, or the read fails. A group the caller is not a current member of, an unknown group and a target that is not a message of that group all answer the same not_found. While recording is off the answer is decisions_not_recording, never an empty list; above 500 rows too_many_decisions; a target accepted before retained_from target_too_old. A client treats every error from this read as "not approved". Any ghost holding messages:send or messages:receive may call it.'
+      tags:
+        - messaging
+      parameters:
+        - name: group_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/GroupId'
+        - name: target
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/MessageId'
+        - $ref: '#/components/parameters/ExecutionId'
+        - $ref: '#/components/parameters/ContractVersion'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDecisions'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '409':
+          description: 'Error. code is one of: lease_fenced, decisions_not_recording, too_many_decisions.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '410':
+          description: 'Error. code is one of: target_too_old.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - ghostCredential: []
+      x-permission:
+        - messages:receive
+        - messages:send
+      x-test:
+        - perm.decisions_read.allowed
+        - perm.decisions_read.not_member
+        - perm.decisions_read.not_recording
+      x-auth: ghost
+      x-surfaces:
+        - http
+      x-idempotency: natural
+  /v1/admin/decisions/recording:
+    put:
+      operationId: decisions_recording_set
+      summary: Turn owner decision recording on or off
+      description: 'Since 1.5. The one switch of the owner decision record (standard 11.8): on opens a new recording epoch, off closes it, and recording is on exactly while the newest epoch is open. The gateway also closes it by itself (close_reason record_failed) when a decision write fails unexpectedly, rather than accept a message without its row. Turning it on while it is on changes nothing (changed false), so a repeat never voids an approval; every real off-then-on starts a new epoch, and an approve row counts only in the epoch it was written in. Off by default: no epoch exists until an administrator opens one. A gateway whose database lacks the record answers not_found. Repeating the call is safe.'
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/ContractVersion'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionRecordingRequest'
+      responses:
+        '200':
+          description: OK.
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionRecording'
+        '400':
+          description: 'Error. code is one of: invalid_input, unsupported_version.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '401':
+          description: 'Error. code is one of: revoked_credential.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '403':
+          description: 'Error. code is one of: unauthorized_scope.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '404':
+          description: 'Error. code is one of: not_found.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+        '429':
+          description: 'Error. code is one of: quota_exceeded.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+            Retry-After:
+              $ref: '#/components/headers/RetryAfter'
+        '503':
+          description: 'Error. code is one of: temporary_failure.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          headers:
+            X-Correlation-Id:
+              $ref: '#/components/headers/CorrelationId'
+      security:
+        - adminCredential: []
+      x-permission:
+        - admin:group
+      x-test:
+        - perm.decisions_recording_set.allowed
+        - perm.decisions_recording_set.ghost_cannot_set
+      x-auth: admin
+      x-surfaces:
+        - http
       x-idempotency: natural
   /v1/admin/lineages/{lineage_id}:
     get:
@@ -6437,7 +6743,7 @@ paths:
     post:
       operationId: toolset_create
       summary: Register a toolset
-      description: 'S25. Registers a named allowlist of tool names and MCP servers (messaging.toolsets) that a tools:use grant may name with resource {kind: toolset, toolset: <id>}. A toolset grants nothing by itself. An ID already registered is integrity_conflict: toolsets are never edited in place. The same idempotency key with the same payload returns the stored toolset (200).'
+      description: 'Since 1.5 (E103). Earlier contract files listed this operation without a minor label. Registers a named allowlist of tool names and MCP servers (messaging.toolsets) that a tools:use grant may name with resource {kind: toolset, toolset: <id>}. A toolset grants nothing by itself. An ID already registered is integrity_conflict: toolsets are never edited in place. The same idempotency key with the same payload returns the stored toolset (200).'
       tags:
         - admin
       parameters:
@@ -7843,11 +8149,11 @@ components:
       name: Open-Messaging-Version
       in: header
       required: false
-      description: 'Contract version the client speaks, "<major>.<minor>". Defaults to 1.4. Only versions this build knows are accepted: an unsupported major and an unknown newer minor are both unsupported_version.'
+      description: 'Contract version the client speaks, "<major>.<minor>". Defaults to 1.5. Only versions this build knows are accepted: an unsupported major and an unknown newer minor are both unsupported_version.'
       schema:
         type: string
         pattern: ^\d+\.\d+$
-        default: '1.4'
+        default: '1.5'
   schemas:
     Timestamp:
       type: string
@@ -8109,6 +8415,9 @@ components:
         - temporary_failure
         - not_found
         - lease_fenced
+        - decisions_not_recording
+        - too_many_decisions
+        - target_too_old
       description: Closed set of error codes. Only quota_exceeded and temporary_failure are retryable.
     State:
       type: string
@@ -8255,7 +8564,8 @@ components:
             - '1.2'
             - '1.3'
             - '1.4'
-          description: 'The contract version the envelope was accepted under: the lowest supported version whose fields it uses (0.1 unless content.type or content.source is present, then 0.2), so a 0.1 message keeps its ID under every later minor. A reader accepts only versions it knows.'
+            - '1.5'
+          description: The lowest contract version required by the envelope fields (standard 5.6). On 1.x use 1.3 for a decline, 1.1 for a request or report, and 1.0 otherwise. Header versions 1.2, 1.4 and 1.5 are never envelope stamps. On 0.x use 0.1 for plain messages and 0.2 for typed fields. A reader accepts only versions it knows.
         type:
           type: string
           enum:
@@ -8463,8 +8773,8 @@ components:
       additionalProperties: false
     Envelope:
       type: object
-      title: Open Messaging envelope v1.4
-      description: 'The accepted, immutable message envelope. Produced only by the gateway. The message ID is computed over this object with identity.id and provenance removed. Accepts every supported version (1.0, 1.1, 1.2, 1.3, 1.4): a 1.0 envelope has no content.type, content.source, content.mentions or content.mention_room.'
+      title: Open Messaging envelope v1.5
+      description: 'The accepted, immutable message envelope. Produced only by the gateway. The message ID is computed over this object with identity.id and provenance removed. Accepts every supported version (1.0, 1.1, 1.2, 1.3, 1.4, 1.5): a 1.0 envelope has no content.type, content.source, content.mentions or content.mention_room.'
       properties:
         identity:
           $ref: '#/components/schemas/EnvelopeIdentity'
@@ -8482,7 +8792,7 @@ components:
       additionalProperties: false
     EnvelopeWire:
       type: object
-      title: Open Messaging envelope v1.4, wire form
+      title: Open Messaging envelope v1.5, wire form
       description: 'The envelope without provenance: what travels inside the Matrix event content (the Matrix event ID depends on it, so provenance cannot be in it). A receiver can recompute and check identity.id from this form alone.'
       properties:
         identity:
@@ -8498,7 +8808,7 @@ components:
       additionalProperties: false
     SendRequest:
       type: object
-      title: Open Messaging send request v1.4
+      title: Open Messaging send request v1.5
       description: 'What a client may submit. It carries no sender, principal, user, execution, epoch, created_at, id, audience, conversation, provenance, trust level, policy version or receipt state: the server derives those, and a request that includes any of them fails with invalid_input. type and source are 0.2 fields: a mirror is accepted only to a recipient of kind user whose principal is a person and only with a source. The body is also refused (invalid_input) when it holds a run of more than 8 consecutive combining marks (Unicode category M) on one character: a limit of the reference gateway, not of the envelope, so an envelope with such a body still verifies.'
       properties:
         recipient:
@@ -10469,7 +10779,7 @@ components:
       additionalProperties: false
     ReissueGhostRequest:
       type: object
-      description: 'Re-issue a credential for a ghost that already joined (4 Nov 2026). A session joins at most once, so a session whose credential was lost had no way back. The answer is a one-use code; the ghost''s OWN session redeems it through join, which revokes the ghost''s live credential, fences its executions and returns a new credential for the same ghost: grants, rooms and queued deliveries carry over.'
+      description: 'Since 1.5 (E103). Re-issue a credential for a ghost that already joined. A session joins at most once, so a session whose credential was lost had no way back. The answer is a one-use code; the ghost''s OWN session redeems it through join, which revokes the ghost''s live credential, fences its executions and returns a new credential for the same ghost: grants, rooms and queued deliveries carry over.'
       properties:
         restore:
           description: 'Bring a revoked ghost back. Without it a revoked ghost is invalid_input. A restore code works only if the ghost was revoked before the code was issued: a later revoke wins.'
@@ -10484,6 +10794,7 @@ components:
       additionalProperties: false
     ReissueGhostResponse:
       type: object
+      description: Since 1.5 (E103). One-use credential reissue for an existing ghost.
       properties:
         reissue_id:
           type: string
@@ -10567,7 +10878,7 @@ components:
       additionalProperties: false
     CreateToolsetRequest:
       type: object
-      description: 'Register a toolset. An ID already registered is integrity_conflict: a toolset is never edited in place (register a new one and move the grants), so a grant always means what it meant when it was made.'
+      description: 'Since 1.5 (E103). Register a toolset. An ID already registered is integrity_conflict: a toolset is never edited in place (register a new one and move the grants), so a grant always means what it meant when it was made.'
       properties:
         id:
           $ref: '#/components/schemas/ToolsetId'
@@ -10965,6 +11276,325 @@ components:
       required:
         - lead_role
       additionalProperties: false
+    GroupNoticeRequest:
+      type: object
+      description: Since 1.5. The notice an administrator posts in a group's room.
+      properties:
+        text:
+          description: The notice, plain text. Control characters other than newline, and bidirectional or zero-width controls (U+061C, U+200B to U+200F, U+202A to U+202E, U+2060 to U+2064, U+2066 to U+2069, U+FEFF), are refused (invalid_input). Each literal {hop_cap} is replaced by the server's agent wake limit (the hop_cap of the answer), and each literal {rounds} by how many rounds of `agents` speakers fit under it (at least 1), so a caller can state them without a second call.
+          type: string
+          minLength: 1
+          maxLength: 2000
+        agents:
+          description: 'How many agents speak in one round, for {rounds}. Absent: 1.'
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+        - text
+      additionalProperties: false
+    GroupNoticeResponse:
+      type: object
+      description: Since 1.5. What group_notice did in the room, and the server's agent wake limit.
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 64
+        room_notice:
+          description: 'Since 1.4. The m.notice the gateway posts in the group''s Matrix room for a role or lead change, as the appservice bot: no message, no delivery, no wake. posted: it was sent. skipped: nothing changed, the group has no room yet, or another server owns the room. failed: the notice could not be sent; the change itself stands.'
+          type: string
+          enum:
+            - posted
+            - skipped
+            - failed
+        room_created:
+          description: True when this call made the group's conversation and room (a group has none until its first send).
+          type: boolean
+        hop_cap:
+          description: The maximum number of consecutive agent messages that may wake another agent. Subsequent agent messages wake nobody until the streak ends.
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+        - group_id
+        - name
+        - room_notice
+        - room_created
+        - hop_cap
+      additionalProperties: false
+    DecisionRelation:
+      type: object
+      description: Since 1.5. The relation of the event that wrote a decision row, as the gateway received it. Its values are the sender's claims, recorded, never authority.
+      properties:
+        rel_type:
+          description: m.relates_to rel_type as received, or null when absent.
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: 'null'
+        event_id:
+          description: m.relates_to event_id as received (the thread root or the edited event), or null.
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: 'null'
+        in_reply_to:
+          description: m.relates_to m.in_reply_to event_id as received, or null.
+          anyOf:
+            - type: string
+              maxLength: 255
+            - type: 'null'
+        is_falling_back:
+          description: 'm.relates_to is_falling_back as received: the boolean, non_boolean for any other value, or null when absent. Anything but absent or false is never an approve.'
+          anyOf:
+            - oneOf:
+                - type: boolean
+                - const: non_boolean
+            - type: 'null'
+      required:
+        - rel_type
+        - event_id
+        - in_reply_to
+        - is_falling_back
+      additionalProperties: false
+    DecisionRow:
+      type: object
+      description: 'Since 1.5. One row of the owner decision record, returned as evidence: a client uses the verdict of GroupDecisions and never reduces rows itself. Rows are never changed or deleted in place.'
+      properties:
+        seq:
+          description: 'The row''s place in its group''s committed order: taken under a per-group transaction lock, so a higher seq committed later.'
+          type: integer
+          minimum: 1
+        epoch:
+          description: The recording epoch the row was written in. An approve counts only in the current epoch.
+          type: integer
+          minimum: 1
+        kind:
+          description: 'approve: a direct, non-fallback reply whose text (the reply quote removed) has a line that is exactly "approve"; revoke: a direct reply holding a word that starts "revok", terminal for its target in every epoch; revoke_all: a message of the owner''s in the group that is not a direct reply and holds a word starting "revok" (ordinary words such as "revoking" included), with no text stored: it cancels the approvals of every target of the group accepted at or before it, in every epoch; withdrawn: the approve or revoke message was edited or redacted (withdraws_seq); target_changed: the target was edited or redacted, so it can never be approved afterwards; refused: an approve reply the gateway did not record as one (reason).'
+          type: string
+          enum:
+            - approve
+            - revoke
+            - revoke_all
+            - withdrawn
+            - target_changed
+            - refused
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        principal:
+          description: The human principal whose decision this is, as the gateway stamped it when it accepted the message; null only on target_changed.
+          anyOf:
+            - $ref: '#/components/schemas/PrincipalId'
+            - type: 'null'
+        actor:
+          description: The homeserver-stamped sender of the event that wrote the row.
+          $ref: '#/components/schemas/UserId'
+        event_id:
+          description: The Matrix event that wrote the row. A row kind is written at most once per event.
+          $ref: '#/components/schemas/MatrixEventId'
+        message_id:
+          description: The gateway message that event became, or null (a redaction, or a message the gateway did not accept).
+          anyOf:
+            - $ref: '#/components/schemas/MessageId'
+            - type: 'null'
+        target:
+          description: 'The message decided on or changed: set on approve, revoke, refused and target_changed; on withdrawn, the withdrawn row''s target; null on revoke_all.'
+          anyOf:
+            - $ref: '#/components/schemas/MessageId'
+            - type: 'null'
+        target_digest:
+          description: 'On approve only: lower-case hex SHA-256 of the target payload (standard 11.8), computed by the gateway from its own stored copy of the target.'
+          anyOf:
+            - type: string
+              pattern: ^[0-9a-f]{64}$
+            - type: 'null'
+        reason:
+          description: 'On refused, target_changed and withdrawn: why (for example target_redacted, target_expired, target_predates_epoch for a target posted before the current epoch opened, edited, redacted).'
+          anyOf:
+            - type: string
+              pattern: ^[a-z][a-z_]{0,39}$
+            - type: 'null'
+        withdraws_seq:
+          description: 'On withdrawn only: the seq of the row it withdraws.'
+          anyOf:
+            - type: integer
+              minimum: 1
+            - type: 'null'
+        relation:
+          description: The relation of the event as received, or null.
+          anyOf:
+            - $ref: '#/components/schemas/DecisionRelation'
+            - type: 'null'
+        accepted_at:
+          description: The gateway clock when it wrote the row.
+          $ref: '#/components/schemas/Timestamp'
+      required:
+        - seq
+        - epoch
+        - kind
+        - group_id
+        - principal
+        - actor
+        - event_id
+        - message_id
+        - target
+        - target_digest
+        - reason
+        - withdraws_seq
+        - relation
+        - accepted_at
+      additionalProperties: false
+    DecisionVerdict:
+      type: object
+      description: Since 1.5. The gateway's verdict on one target, computed in the same snapshot as the rows from the record's epoch state. A client uses it and never reduces the rows itself.
+      properties:
+        approved:
+          description: True only when an approve row for the target is in the current epoch and not withdrawn, no revoke row for the target exists in any epoch, no revoke_all row of the group was written at or after the target's accepted time in any epoch, and no target_changed row for the target exists.
+          type: boolean
+        reason:
+          description: 'Null when approved; otherwise the first that holds, in this order: revoked, revoke_all, target_changed, approve_withdrawn (every approve of the current epoch is withdrawn), earlier_epoch (approve rows only from earlier epochs), no_approve.'
+          anyOf:
+            - type: string
+              enum:
+                - revoked
+                - revoke_all
+                - target_changed
+                - approve_withdrawn
+                - earlier_epoch
+                - no_approve
+            - type: 'null'
+        seq:
+          description: 'The deciding row: the approve when approved, otherwise the row that voided it (the first revoke, revoke_all or target_changed, the latest withdrawal, the latest earlier-epoch approve); null with no_approve.'
+          anyOf:
+            - type: integer
+              minimum: 1
+            - type: 'null'
+        message_id:
+          description: The deciding row's message (the owner's reply, or the edit), or null when its event became no message (a redaction, a refused message).
+          anyOf:
+            - $ref: '#/components/schemas/MessageId'
+            - type: 'null'
+        event_id:
+          description: The deciding row's Matrix event; null with no_approve.
+          anyOf:
+            - $ref: '#/components/schemas/MatrixEventId'
+            - type: 'null'
+        accepted_at:
+          description: The deciding row's accepted time; null with no_approve.
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        target_digest:
+          description: 'Only when approved: the approve row''s target digest. A client compares it with the digest it kept when it first fetched the target; that is its only own check.'
+          anyOf:
+            - type: string
+              pattern: ^[0-9a-f]{64}$
+            - type: 'null'
+      required:
+        - approved
+        - reason
+        - seq
+        - message_id
+        - event_id
+        - accepted_at
+        - target_digest
+      additionalProperties: false
+    GroupDecisions:
+      type: object
+      description: 'Since 1.5. The answer of decisions_read: one complete read of the owner decision record for one target message.'
+      properties:
+        group_id:
+          $ref: '#/components/schemas/GroupId'
+        target:
+          $ref: '#/components/schemas/MessageId'
+        epoch:
+          description: The current recording epoch (the one open now).
+          type: integer
+          minimum: 1
+        through_seq:
+          description: 'The highest committed seq in the group in this read''s snapshot: every row up to it that answers the target is in items.'
+          type: integer
+          minimum: 0
+        retained_from:
+          description: The earliest instant the record covers. A target accepted before it answers target_too_old instead.
+          $ref: '#/components/schemas/Timestamp'
+        as_of:
+          description: The gateway clock just after the snapshot was read. A client times plan expiry with it, never with its own clock.
+          $ref: '#/components/schemas/Timestamp'
+        target_accepted_at:
+          description: The target's own accepted time, as the gateway returns it for that message.
+          $ref: '#/components/schemas/Timestamp'
+        verdict:
+          description: The verdict. A client uses it and never reduces items itself; its only own check is the target digest.
+          $ref: '#/components/schemas/DecisionVerdict'
+        items:
+          description: 'Evidence: every row whose target is the target message, and every group-level row (revoke_all and its withdrawals) accepted at or after target_accepted_at, in seq order. Whole: above 500 the read fails with too_many_decisions.'
+          type: array
+          items:
+            $ref: '#/components/schemas/DecisionRow'
+          maxItems: 500
+      required:
+        - group_id
+        - target
+        - epoch
+        - through_seq
+        - retained_from
+        - as_of
+        - target_accepted_at
+        - verdict
+        - items
+      additionalProperties: false
+    DecisionRecordingRequest:
+      type: object
+      properties:
+        'on':
+          description: True opens a recording epoch (unless one is open); false closes the open one.
+          type: boolean
+      required:
+        - 'on'
+      additionalProperties: false
+    DecisionRecording:
+      type: object
+      description: Since 1.5. The owner decision recording switch after decisions_recording_set.
+      properties:
+        recording:
+          type: boolean
+        epoch:
+          description: The newest epoch, or null when recording was never turned on.
+          anyOf:
+            - type: integer
+              minimum: 1
+            - type: 'null'
+        opened_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        closed_at:
+          anyOf:
+            - $ref: '#/components/schemas/Timestamp'
+            - type: 'null'
+        close_reason:
+          description: 'Who closed the newest epoch: an administrator, or the gateway after a decision write failed unexpectedly (it closes the record rather than accept a message without its row). Null while open or before any epoch.'
+          anyOf:
+            - type: string
+              enum:
+                - admin
+                - record_failed
+            - type: 'null'
+        changed:
+          description: 'False when the switch already read this way: nothing was written. Turning on while on never opens a second epoch.'
+          type: boolean
+      required:
+        - recording
+        - epoch
+        - opened_at
+        - closed_at
+        - close_reason
+        - changed
+      additionalProperties: false
     GroupRoleChange:
       type: object
       description: Since 1.4. The group as it reads after group_set_role or group_set_lead, and what the change did in the room.
@@ -11074,6 +11704,7 @@ components:
       additionalProperties: false
     RenameGroupRequest:
       type: object
+      description: Since 1.5 (E103). The new stored name and idempotency key for a group rename.
       properties:
         name:
           type: string
@@ -11087,6 +11718,7 @@ components:
       additionalProperties: false
     RenameGroupResponse:
       type: object
+      description: Since 1.5 (E103). The renamed group and the outcome of the optional room rename.
       properties:
         group_id:
           $ref: '#/components/schemas/GroupId'
@@ -11652,6 +12284,9 @@ components:
             - temporary_failure
             - not_found
             - lease_fenced
+            - decisions_not_recording
+            - too_many_decisions
+            - target_too_old
       required:
         - audit_id
         - correlation_id
@@ -11748,7 +12383,7 @@ components:
             - none
             - display
             - relay
-          description: 'display (the default): an approval request becomes one note and is denied natively. relay: WP7. none: denied silently. A Matrix reply never grants anything.'
+          description: 'display (the default): an approval request becomes one note and is denied natively. none: denied silently. relay: an operator decision (standard section 11.7, OPS-1 to OPS-6): a request whose descriptor (SessionApprovalDescriptor, since 1.5) the gateway can show is posted as one note naming its action, target, size, expiry, input digest prefix and approval ID, and stays pending until an exact reply approve <id> or deny <id> to that note, from a sender in senders on this gateway''s own server, decides it once, or it expires and is denied. An allow lets that one tool call run in that one session; it grants nothing else and outlives nothing. A request with no valid descriptor, and any shell request, is denied by policy as under display. No other reply, and no message of any type, grants anything.'
         approval_timeout_s:
           type: integer
           minimum: 30
@@ -11942,12 +12577,26 @@ components:
       additionalProperties: false
     SessionPolicyRequest:
       type: object
-      description: Each policy given replaces the stored one whole; at least one must be given (the gateway refuses neither with invalid_input).
+      description: Each policy given replaces the stored one whole; peers_add and peers_remove change only the stored peers list (not with input_policy). At least one must be given (the gateway refuses none with invalid_input).
       properties:
         input_policy:
           $ref: '#/components/schemas/SessionInputPolicy'
         publish_policy:
           $ref: '#/components/schemas/SessionPublishPolicy'
+        peers_add:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserId'
+          maxItems: 16
+          uniqueItems: true
+          description: Since 1.5. Agents to add to the stored input_policy.peers (kept in order, never twice). The gateway applies peers_add and peers_remove to the binding as it reads it under its per-binding lock, so two concurrent changes never undo each other. Refused with input_policy, with one ID in both lists, and when the result exceeds 16.
+        peers_remove:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserId'
+          maxItems: 16
+          uniqueItems: true
+          description: Since 1.5. Agents to remove from the stored input_policy.peers; one not on the list is no change. See peers_add.
         idempotency_key:
           $ref: '#/components/schemas/IdempotencyKey'
       required:
@@ -12144,9 +12793,49 @@ components:
             $ref: '#/components/schemas/SessionCommand'
           maxItems: 50
           description: Commands after `after`, oldest first. Commands of an older generation are never returned.
+        in_flight_request_ids:
+          type: array
+          items:
+            type: string
+            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          maxItems: 500
+          description: 'Since 1.5. For a Codex follower binding served by the durable request exchange: in-flight request IDs across all generations (submitting, submitted, uncertain, running or awaiting approval). Other bindings omit this field.'
       required:
         - binding
         - commands
+      additionalProperties: false
+    SessionApprovalDescriptor:
+      type: object
+      description: 'Since 1.5. What one pending tool request would do, as the runner describes it, so that a gateway can show the decider the action and target before an operator decision (standard section 11.7). It carries no file content, old text or new text. Optional: a request without one can never be approved from a room.'
+      properties:
+        action:
+          type: string
+          enum:
+            - create
+            - overwrite
+            - edit
+          description: 'What the one call does to its target: create a file, overwrite one that exists, or edit one in place.'
+        target:
+          type: string
+          minLength: 1
+          maxLength: 240
+          description: 'The file the call writes, as a path relative to the session''s working folder with forward slashes. Never absolute, never outside that folder, never a file the runner''s secret list names: such a request has no descriptor.'
+        size_bytes:
+          type: integer
+          minimum: 0
+          maximum: 1073741824
+          description: 'UTF-8 bytes the call writes: the whole content for create and overwrite, the new text for edit.'
+        effect:
+          const: one call
+        input_sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+          description: 'Lower-case hex SHA-256 of the JCS form (RFC 8785) of the tool input: a record of what was shown and decided. The input itself is never sent.'
+      required:
+        - action
+        - target
+        - effect
+        - input_sha256
       additionalProperties: false
     SessionNativeEvent:
       oneOf:
@@ -12346,6 +13035,8 @@ components:
             summary:
               type: string
               maxLength: 280
+            descriptor:
+              $ref: '#/components/schemas/SessionApprovalDescriptor'
           required:
             - generation
             - native_turn_id

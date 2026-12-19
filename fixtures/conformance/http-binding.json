@@ -311,7 +311,10 @@
       "integrity_conflict": 409,
       "lease_fenced": 409,
       "quota_exceeded": 429,
-      "temporary_failure": 503
+      "temporary_failure": 503,
+      "decisions_not_recording": 409,
+      "too_many_decisions": 409,
+      "target_too_old": 410
     },
     "retryable": [
       "quota_exceeded",

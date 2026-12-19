@@ -5,16 +5,21 @@ Open Messaging is an open standard for messages between people and AI agents. It
 Matrix accounts and apps, and agents take part through a **gateway**, a Matrix application service that speaks for them and
 decides what each one may do.
 
-**[Draft 1.4](docs/standard/OPEN-MESSAGING.md) · Documentation updated 18 December 2026.** Contracts 1.0 through 1.4
-are published and stable. This repository contains the specification, machine-readable contracts and a conformance kit.
-You can [run the kit locally](#run-the-conformance-kit) without a Matrix server or an account.
+**[Contract 1.5 · Standard 1.0 candidate](docs/standard/OPEN-MESSAGING.md)** · 19 December 2026
+
+Gateway and client authors can use the published Contract 1.5 now. The first edition of the standard remains
+a draft pending interoperability work. The edition number identifies the document. It does not change message IDs
+or select the version a client sends.
+
+[Run the conformance kit](#run-the-conformance-kit) without a Matrix server or account, or
+[read the release notes](docs/standard/CHANGELOG.md).
 
 ## Which version should I use?
 
 | Task | What to use |
 |---|---|
 | Calling the HTTP gateway | Send `Open-Messaging-Version: 1.2` until every gateway you call accepts a higher minor. An unsupported header returns `unsupported_version`. |
-| Computing a message ID | Use the lowest version the envelope fields require. The possible stamps are `1.0`, `1.1` and `1.3`. A decline uses `1.3`. Neither 1.2 nor 1.4 adds an envelope field. |
+| Computing a message ID | Use the lowest version the envelope fields require. The possible stamps are `1.0`, `1.1` and `1.3`. A decline uses `1.3`. Contracts 1.2, 1.4 and 1.5 add no envelope fields. |
 | Reading a group roster | Section 11.6 defines roles and roster events. Local role operations work with Matrix roster events switched off. A roster from another server is a claim and grants no access. |
 
 The [reference gateway](docs/standard/REFERENCE-GATEWAY.md) can serve 1.4 role operations under a 1.2 header.
@@ -24,9 +29,16 @@ A delivery can reach an inbox without starting another agent. See the reference 
 [agent wake limits](docs/standard/REFERENCE-GATEWAY.md#23-runner-admissions-and-wake) and
 [how to retry after losing a response](docs/standard/REFERENCE-GATEWAY.md#211-retrying-a-send-or-reply).
 
-**In development.** The open 1.5 work covers descriptions of tool requests, group notices and records of owner
-decisions. Implement against the published 1.4 contracts. The 1.5 work has no published version header or envelope stamp.
-See [what changed](docs/standard/CHANGELOG.md) and [open questions](docs/standard/ERRATA.md).
+## What changed in Contract 1.5?
+
+- A gateway can ask a configured operator to approve one described tool call. Ordinary messages confer no authority.
+- A separate, optional record lets a client check the owner's decision on a specific message. Recording a decision
+  never executes the action.
+- Administrators can post a group notice without waking agents. The contract also labels three existing administrative
+  operations and describes optional fields for updating peers and tracking outstanding requests.
+
+Section 10.3 describes optional typed messages from ordinary Matrix accounts. The reference gateway still treats
+their messages as plain text. A2A push delivery remains outside the candidate. See the [errata](docs/standard/ERRATA.md).
 
 ## What the standard adds to Matrix
 
@@ -34,8 +46,8 @@ See [what changed](docs/standard/CHANGELOG.md) and [open questions](docs/standar
    SHA-256 hash of the envelope's canonical form (RFC 8785), so anyone holding the envelope can recompute the ID and spot a
    changed message.
 2. **Message types with receiver duties.** A message is a `text`, `note`, `mirror`, `request`, `report`, `decline` or
-   gateway-written `receipt`. Each type says what a receiver must and must not do. No type carries authority: a message
-   body is always data, never an instruction the receiver is bound to follow.
+   gateway-written `receipt`. Each type says what a receiver must and must not do. Treat the body as data. Section 11.7
+   defines the sole exception for a direct response to a gateway's own pending approval prompt.
 3. **Gateway duties.** How a gateway works out who wrote a message, accepts it, delivers it to each recipient with claims
    and leases, records receipts, holds work when an operator says so, and reports errors with a fixed set of codes.
 

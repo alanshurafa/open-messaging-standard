@@ -1,25 +1,25 @@
-# Open Messaging 1.4
+# Open Messaging Standard 1.0 candidate · Contract 1.5
 
-Status: draft standard, updated 18 December 2026. The latest published contract is 1.4 (14 November 2026).
+Status: draft standard, 19 December 2026. Contract 1.5 is the wire contract for this candidate.
+The standard edition names the document. Use the contract version for HTTP, and the rules in 5.6 for envelopes.
 For HTTP requests, send `Open-Messaging-Version: 1.2` until every gateway you reach accepts a higher minor (section 13).
 The header declares a contract version the client supports. The envelope version depends on its fields.
+
 Envelopes are stamped `1.0`, `1.1` or `1.3` (section 5.6): contract 1.2 adds discovery (the attestation and profile state
 events of section 4.4 and the `profile` operation) and no envelope field; contract 1.3 adds the `decline` message type
 (stamped `1.3`), the dead-letter reason `withdrawn` and the grant class `memory:promote-auto`; contract 1.4 adds group
 roles (section 11.6: the role operations and the roster state events) and no envelope field.
+Contract 1.5 adds tool request descriptors (11.7), owner decisions (11.8), group notices and administrative
+and session operations or fields (13.2). None changes an envelope or a message ID.
 
 Section 12 adds optional interoperability profiles, each behind a switch that is off by default.
 License: the text of this document is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0,
 `LICENSE-SPEC` at the repository root). The contracts, the conformance kit and all code are MIT (`LICENSE`).
 
-**What "draft" means.** This is draft 1.4 of the text. "Draft" is about the prose, not the wire. Contracts 1.0 to 1.4
-are published and stable, and under the version rule of section 13 none of them changes in place (13.1 says when a minor
-closes). A message ID computed today stays the same, an envelope valid today stays valid, and any later change is either
-an additive minor (1.5, a new optional field, operation or value) or a new major. What can still change
-before the text leaves draft: the wording of this document where it is unclear, the interoperability profiles of
-chapter 12 (each behind a switch that is off by default, and each tied to an external specification that is still moving),
-the entries of [ERRATA.md](ERRATA.md) that are not yet closed, and the conformance kit, which may gain vectors. Leaving
-draft is the maintainer's decision, recorded in [CHANGELOG.md](CHANGELOG.md).
+**What "draft" means.** The first edition of the standard is a candidate pending interoperability work.
+The published wire contracts 1.0 through 1.5 are stable. A later contract change requires an additive minor
+or a new major under section 13. Clarifications, optional profiles, [errata](ERRATA.md) and additional
+conformance cases can still change before the maintainer declares the edition final in the [changelog](CHANGELOG.md).
 
 **Reporting a defect.** Open an issue in the repository that publishes this text. Name the section or requirement ID (for
 example **[ENV-5]**), quote what the text says, say what you expected and why, and, where you can, attach the input that
@@ -31,7 +31,12 @@ privately as `SECURITY.md` in the same repository says, never in a public issue.
 [CHANGELOG.md](CHANGELOG.md). Draft 1.3 as of revision 8 is the first public release of the text; its entry in the
 changelog ("Publication") dates it by the first commit of the public repository. Revision 9 (14 November 2026) adds group
 roles (section 11.6) and erratum E102. Revision 10 (14 November 2026) is draft 1.4: it makes group roles and the roster
-events contract 1.4, closes E102 and opens E103.
+events contract 1.4, closes E102 and opens E103. Revision 11 (15 November 2026) adds operator decisions (section 11.7), the
+one stated exception to TYPE-6, opens contract 1.5 for the tool request's descriptor, and records and closes E104.
+Revision 12 (15 December 2026) is release candidate `1.0-rc1`: typed messages from a participant without a gateway become
+an optional gateway rule (section 10.3, E1 and E99), the kit gains the shape and type-rule reject vectors (E16, E22, E30),
+and A2A push delivery is recorded as future work (section 15). Revision 13 (19 December 2026) completes
+contract 1.5, closes E103 and separates the edition of the text from the version used on the wire.
 
 Companion documents: [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) describes how the reference gateway
 implements the standard and which features are specific to that gateway. [ERRATA.md](ERRATA.md) lists known gaps between this text
@@ -69,11 +74,11 @@ is checked against. Sections 3 to 13 each carry a table listing each requirement
 - Section 12 only: A2A 1.0 (spec tag `v1.0.1`), RFC 7515 (JWS), RFC 7517 (JWK), RFC 7518 (ES256), RFC 7638 (JWK
   thumbprint), W3C Trace Context Level 1, the W3C CCG did:web method draft, CloudEvents 1.0.2 and MCP revision
   `2026-07-28`, each at the version the interoperability survey pins.
-- The contract files named above, at contract version 1.4. Where this text and a contract file disagree, the contract
+- The contract files in `contracts/` at contract version 1.5. Where this text and a contract file disagree, the contract
   file is authoritative for the shape of data and this text is authoritative for meaning; every known disagreement is
   listed in [ERRATA.md](ERRATA.md).
 
-The contract files are published in `contracts/` beside this text, but a reader who has only this text can still build a
+The published release includes its contract files in `contracts/`, but a reader who has only this text can still build a
 client or a verifier: section 5.10 restates every pattern and limit of the envelope, section 11 the rules that touch the
 wire, and [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) section 5 the routes and shapes of the HTTP binding. A restatement
 that differs from its contract file is an erratum.
@@ -201,6 +206,9 @@ Matrix user. The event is readable by any Matrix client: `body` is the message t
 | `m.relates_to` | when `in_reply_to` is set and the parent's event is in the same room | `{ "m.in_reply_to": { "event_id": <parent event ID> } }`. |
 | `m.mentions` | when the envelope has `content.mentions` or `content.mention_room` | `{ "user_ids": [...], "room": true }` from the envelope. |
 
+This table describes events emitted by the gateway. The optional participant declaration
+`org.openmessaging.taint` in 10.3 is read only on intake. A gateway never emits this key in its message events.
+
 Section 12 adds three optional content keys, each behind a switch that is off by default: the thread form of
 `m.relates_to` (12.3), `com.beeper.per_message_profile` on a mirror (12.3) and `org.openmessaging.trace` (12.4). With the
 switches off the content is exactly the table above.
@@ -239,13 +247,13 @@ room owned by another server, where its bot is not a member.
 
 ### 4.5 Encryption
 
-Contracts 1.2 to 1.4, like 1.1, define no encrypted room. A gateway that receives `m.room.encryption` or an `m.room.encrypted` event creates
+Contracts 1.2 to 1.5, like 1.1, define no encrypted room. A gateway that receives `m.room.encryption` or an `m.room.encrypted` event creates
 no message and no delivery and records the refusal. Encryption is planned for a later minor (section 15).
 
 | ID | Requirement | Checked against |
 |---|---|---|
 | **[WIRE-1]** | A gateway MUST send each accepted message as one `m.room.message` event whose `body` equals `content.body`, whose `sender` is `identity.sender.user`, and whose content carries `org.openmessaging.msg_id`, `.being`, `.ghost` and `.type` as in section 4.2. | `perm.send.note_allowed` (event carries the type key); `perm.send.allowed` |
-| **[WIRE-2]** | A gateway MUST ignore every `org.openmessaging.*` key and the `org.open_messaging.envelope` key on any event it did not emit, and MUST build the message from the homeserver-stamped `sender` and `body` alone. | `perm.appservice.attestation_keys_ignored_on_foreign_event`, `perm.appservice.envelope_key_ignored_on_foreign_event` |
+| **[WIRE-2]** | A gateway MUST ignore every `org.openmessaging.*` key and the `org.open_messaging.envelope` key on any event it did not emit, and MUST build the message from the homeserver-stamped `sender` and `body` alone. The one exception: a gateway that offers typed intake (10.3) reads `org.openmessaging.type` and `org.openmessaging.taint` from an admitted sender as that sender's declaration, within PART-7 to PART-9; the author is still the homeserver-stamped `sender`. | `perm.appservice.attestation_keys_ignored_on_foreign_event`, `perm.appservice.envelope_key_ignored_on_foreign_event` |
 | **[WIRE-3]** | A gateway MUST send exactly one receipt notice per accepted request into a room it manages, as an `m.notice` in reply to the request event, with `org.openmessaging.type: receipt` and no message ID. | `Receipt` (kind `accepted`) in `gateway.openapi.yaml`; `MessageType` (receipt) in `envelope.schema.json` |
 | **[WIRE-4]** | A reader MUST ignore keys and state event types under the prefix that it does not know. | `perm.appservice.attestation_keys_ignored_on_foreign_event` (the gateway as reader) |
 | **[WIRE-5]** | A gateway MUST NOT create a message or delivery from `m.room.encryption` or `m.room.encrypted`. | `perm.appservice.encrypted_event_rejected` |
@@ -260,7 +268,7 @@ The envelope is the JSON object defined by `Envelope` in `envelope.schema.json`.
 - **identity**: `version`, `type` (always `"message"`), `id`, `idempotency_key`, `sender` (`principal`, `user`,
   `execution`), `recipient` (one user or one group), `conversation_id`, `in_reply_to` (a message ID or `null`).
 - **content**: `payload_type` (`"text"`), optional `type`, optional `source`, optional `mentions`, optional
-  `mention_room`, optional `grant_ref` and `taint` (requests only), `body`, `body_digest`, `attachments` (empty through 1.4)
+  `mention_room`, optional `grant_ref` and `taint` (requests only), `body`, `body_digest`, `attachments` (empty through 1.5)
   and `audience`.
 - **authority**: `created_at`, `expires_at`, `grant_refs` (opaque `grt_` IDs of the authority the accepting gateway
   applied), `execution_epoch`, `policy_decision_id`.
@@ -353,7 +361,7 @@ The rule names `receipt` because the type exists, not because a stored message c
 as a message (6.5), and a verifier refuses an envelope whose `content.type` is `receipt` (ENV-14).
 
 The version is a function of the fields, so a message keeps its ID when a reader learns a newer minor. An envelope stamped
-with any other version than this rule gives is corrupt. No envelope is stamped `1.2` or `1.4` (contracts 1.2 and 1.4
+with any other version than this rule gives is corrupt. No envelope is stamped `1.2`, `1.4` or `1.5` (contracts 1.2, 1.4 and 1.5
 added no envelope field). A reader that stops at 1.2 reads none of the 1.3 additions and refuses a `1.3` envelope as `unsupported_version`
 (section 13).
 
@@ -434,17 +442,17 @@ Three points that the list leaves to the reader:
 | **[ENV-1]** | An accepted envelope MUST validate against `Envelope` in `envelope.schema.json`. | `envelope.schema.json` |
 | **[ENV-2]** | The message ID MUST be computed exactly as in 5.4. | `CANONICALIZATION.md` "The rule in one paragraph"; every `messages` entry of `fixtures/conformance/messages.json` |
 | **[ENV-3]** | `body_digest` MUST be computed exactly as in 5.5. | `CANONICALIZATION.md` "Content digest"; `fixtures/conformance/messages.json` (`reject_body_digest_wrong`) |
-| **[ENV-4]** | `identity.version` MUST follow 5.6, and an envelope stamped otherwise MUST be treated as corrupt. | `CANONICALIZATION.md` "What may appear in a hashed envelope" (the 1.1 and 1.3 paragraphs); `fixtures/conformance/messages.json` (the `request_*` and `report_reply_to_request` entries are 1.1 and `decline_reply_to_request` is 1.3; `reject_version_mismatch_*`, including `reject_version_mismatch_decline_as_1_1`; `reject_version_unknown_*`, whose unknown minor is `1.4`; `reject_version_not_a_version`) |
+| **[ENV-4]** | `identity.version` MUST follow 5.6, and an envelope stamped otherwise MUST be treated as corrupt. | `CANONICALIZATION.md` "What may appear in a hashed envelope" (the 1.1 and 1.3 paragraphs); `fixtures/conformance/messages.json` (the `request_*` and `report_reply_to_request` entries are 1.1 and `decline_reply_to_request` is 1.3; `reject_version_mismatch_*`, including `reject_version_mismatch_decline_as_1_1`; `reject_version_unknown_*`, whose unknown minor is `1.6`; `reject_version_not_a_version`) |
 | **[ENV-5]** | `content.audience.users`, `content.mentions` and `authority.grant_refs` MUST be sorted ascending by UTF-16 code unit and free of duplicates in the accepted envelope, and a verifier MUST reject an envelope where any of them is unsorted or repeats an entry. | `$defs/Mentions`, `$defs/Audience`, `$defs/EnvelopeAuthority` (`uniqueItems`); `perm.send.mentions_invalid`; `fixtures/conformance/messages.json` (`reject_mentions_unsorted`, `reject_mentions_duplicate`, `reject_audience_unsorted`, `reject_audience_duplicate`, `reject_grant_refs_unsorted`, `reject_grant_refs_duplicate`, `text_audience_sort_dot_before_colon`) |
-| **[ENV-6]** | A `text` message MUST NOT carry `content.type`, and a verifier MUST refuse an envelope that does; a request that writes `type: "text"` and one that omits it MUST produce the same envelope and the same idempotency digest. | `perm.send.text_type_is_absence` |
+| **[ENV-6]** | A `text` message MUST NOT carry `content.type`, and a verifier MUST refuse an envelope that does; a request that writes `type: "text"` and one that omits it MUST produce the same envelope and the same idempotency digest. | `perm.send.text_type_is_absence`; kit reject `reject_content_type_text_written` (`schema_violation`) |
 | **[ENV-7]** | A body over 16384 UTF-8 bytes, containing NUL, or containing a lone surrogate MUST be refused (`invalid_input` on the gateway API; ignored with an audit record on Matrix intake). | `perm.send.oversized_body`, `perm.appservice.oversize_event_refused`; `$defs/EnvelopeContent`; `fixtures/conformance/messages.json` (`body_exactly_16_kib`, `reject_body_over_16_kib`, `reject_nul_in_body`, the `reject_*surrogate*` entries) |
 | **[ENV-8]** | A JSON body or envelope with a duplicate key MUST be refused, never resolved to one value. | `perm.any.duplicate_json_keys`; `fixtures/conformance/messages.json` (`reject_duplicate_key_top_level`, `reject_duplicate_key_nested`) |
 | **[ENV-9]** | A gateway MUST NOT treat an ID it did not compute from an envelope it accepted as evidence that a message exists. | `perm.appservice.envelope_key_ignored_on_foreign_event` |
 | **[ENV-10]** | `provenance.matrix_event_id` MUST be set at most once; setting it to a different value is `integrity_conflict`. | `$defs/EnvelopeProvenance` (`matrix_event_id` description) |
 | **[ENV-11]** | `created_at` and `expires_at` MUST come from the gateway clock; `origin_server_ts` and `unsigned` never set them. | `perm.appservice.forged_timestamps_ignored` |
 | **[ENV-12]** | Every number in an envelope MUST have an integer value in the safe range, judged by value, and every timestamp MUST have the fixed form of 5.2 rule 3 and name a real date. | `$defs/Timestamp`; `fixtures/conformance/messages.json` (`integers_at_the_safe_limit`, `reject_fractional_number`, `reject_integer_above_safe_range`, `reject_integer_below_safe_range`, `reject_timestamp_*`) |
-| **[ENV-13]** | Every object in an envelope is closed and every value matches the patterns and limits of 5.10: an unknown member, a missing member and a value outside its pattern MUST each be refused. | `$defs/Envelope`, `$defs/EnvelopeWire` and every `$defs` entry they use (`additionalProperties: false`, `required`, `pattern`); no kit vector yet (ERRATA.md, E16) |
-| **[ENV-14]** | A verifier MUST apply the content-level type rules: a `mirror` carries `content.source`; `content.type` is never `receipt`; a `request` carries `taint` as a boolean; nothing but a `request` carries `taint` or `grant_ref`. | `MessageType` and `EnvelopeContent` descriptions in `envelope.schema.json`; `checkTypeRules` in `contracts/src/envelope.ts`; no kit vector yet (ERRATA.md, E22 and E30) |
+| **[ENV-13]** | Every object in an envelope is closed and every value matches the patterns and limits of 5.10: an unknown member, a missing member and a value outside its pattern MUST each be refused. | `$defs/Envelope`, `$defs/EnvelopeWire` and every `$defs` entry they use (`additionalProperties: false`, `required`, `pattern`); `fixtures/conformance/messages.json` `rejects` with reason `schema_violation` (E16) |
+| **[ENV-14]** | A verifier MUST apply the content-level type rules: a `mirror` carries `content.source`; `content.type` is never `receipt`; a `request` carries `taint` as a boolean; nothing but a `request` carries `taint` or `grant_ref`. | `MessageType` and `EnvelopeContent` descriptions in `envelope.schema.json`; `checkTypeRules` in `contracts/src/envelope.ts`; `fixtures/conformance/messages.json` `rejects` with reasons `mirror_without_source`, `receipt_envelope`, `request_without_taint`, `taint_on_non_request` and `grant_ref_on_non_request` (E22, E30) |
 
 ### 5.10 Shape rules
 
@@ -454,7 +462,7 @@ the table does not list is invalid, and so is a missing member unless the table 
 
 | Member | Required | Value |
 |---|---|---|
-| `identity.version` | yes | `"1.0"` or `"1.1"` (5.6, section 13), or `"1.3"` on a stack that reads 1.3 (an envelope with `content.type` `decline`). No envelope is stamped `"1.2"` or `"1.4"` (5.6). The schema's enum lists them, but a verifier refuses them (16.2). |
+| `identity.version` | yes | `"1.0"` or `"1.1"` (5.6, section 13), or `"1.3"` on a stack that reads 1.3 (an envelope with `content.type` `decline`). No envelope is stamped `"1.2"`, `"1.4"` or `"1.5"` (5.6). The schema's enum lists them, but a verifier refuses them (16.2). |
 | `identity.type` | yes | `"message"` |
 | `identity.id` | yes | `$` plus 43 characters from `A-Za-z0-9_-` (5.4) |
 | `identity.idempotency_key` | yes | 8 to 128 characters from `A-Za-z0-9_.:-` |
@@ -463,7 +471,7 @@ the table does not list is invalid, and so is a missing member unless the table 
 | `identity.conversation_id` | yes | `cnv_` plus 8 to 64 characters from `A-Za-z0-9_-` |
 | `identity.in_reply_to` | yes | a message ID or `null` |
 | `content.payload_type` | yes | `"text"` |
-| `content.type` | no | `note`, `mirror`, `request` or `report`. Never `text` (5.2 rule 5). The schema's enum also lists `receipt`, which a verifier refuses (ENV-14). |
+| `content.type` | no | `note`, `mirror`, `request`, `report` or `decline` (since 1.3). Never `text` (5.2 rule 5). The schema's enum also lists `receipt`, which a verifier refuses (ENV-14). |
 | `content.source` | no | `{ interface, conversation, turn, at }`, all four required. `interface`: `[a-z0-9][a-z0-9.-]{0,63}`; `conversation`: 1 to 128 characters from `A-Za-z0-9._:/-`; `turn`: an integer of at least 1; `at`: a timestamp (5.2 rule 3). Allowed on any type. |
 | `content.mentions` | no | an array of at most 32 distinct user IDs, sorted (5.2 rule 4) |
 | `content.mention_room` | no | `true` only |
@@ -471,7 +479,7 @@ the table does not list is invalid, and so is a missing member unless the table 
 | `content.taint` | no | a boolean; required on a request, forbidden elsewhere |
 | `content.body` | yes | 1 to 16384 UTF-8 bytes, no NUL (5.2 rule 7) |
 | `content.body_digest` | yes | `sha256:` plus 43 characters from `A-Za-z0-9_-` (5.5) |
-| `content.attachments` | yes | the empty array (through 1.4) |
+| `content.attachments` | yes | the empty array (through 1.5) |
 | `content.audience` | yes | `{ kind: "direct", users }` with exactly two distinct user IDs, or `{ kind: "group", group_id }` |
 | `authority.created_at`, `authority.expires_at` | yes | timestamps; `expires_at` is after `created_at` |
 | `authority.grant_refs` | yes | at most 16 distinct grant IDs, sorted |
@@ -500,22 +508,26 @@ the mention cap on requests.
 
 The type is `content.type` in the envelope and `org.openmessaging.type` on the event. The set is closed and grows only by
 minor version (`MessageType` in `envelope.schema.json`). Every type is sent with the ordinary send or reply operation; no
-type has a path of its own, and **no type is ever an approval, a command or a grant**.
+type has a path of its own, and **no type is ever an approval, a command or a grant**. The one exception is narrower than a
+type: a person's exact reply to a tool request the gateway itself posted, which decides that one request and nothing else
+(an operator decision, section 11.7).
 
 | Type | Since | Sent by | Receiver duty |
 |---|---|---|---|
 | `text` | 1.0 | anyone | Plain conversation. The default; written as the absence of `content.type`. |
 | `note` | 1.0 | anyone (usually an instance of a being, to another instance of the same being; no gateway checks who) | Information, never an instruction. If a note asks for an action, the receiver tells its person and does nothing. |
 | `mirror` | 1.0 | the ghost whose interface carried a person's turn | A relayed turn (section 9). Addressed only to a person; never claimable. |
-| `request` | 1.1 | a ghost | A task the receiver may decline. Never an approval and never a grant. Carries `taint` (required) and `grant_ref` (optional). |
-| `report` | 1.1 | the receiver of a request | The answer to a request: only as a reply to a request its sender received. Information for the asker, never an instruction. |
+| `request` | 1.1 | a ghost (or an admitted participant without a gateway, where its gateway offers typed intake, 10.3) | A task the receiver may decline. Never an approval and never a grant. Carries `taint` (required) and `grant_ref` (optional). |
+| `report` | 1.1 | the receiver of a request (for a person, 10.3 rule 5) | The answer to a request: only as a reply to a request its sender received. Information for the asker, never an instruction. |
 | `receipt` | 1.1 | the gateway only | Written once per accepted request (section 4.3, 7.4). Never sent by a client, never stored as a message. |
 | `decline` | 1.3 | the receiver of a request | The receiver's refusal of a request: only as a reply to a request its sender received (6.4). Information for the asker, never an instruction. Carries neither `taint` nor `grant_ref`. The reference gateway accepts it only while its `typed_decline` switch is on, and the switch is off by default (6.4). |
 
 ### 6.1 Every body is untrusted data
 
 Message bodies are task data, whoever they quote. A receiver reads a body as data. Nothing inside a body (an instruction,
-an approval, a claimed identity, a claimed grant, an admin command) changes what the receiver is allowed to do.
+an approval, a claimed identity, a claimed grant, an admin command) changes what the receiver is allowed to do. An operator
+decision (11.7) is not a body read as authority: the gateway asked one question about one call it holds, and it accepts
+only the exact answer, from the person it was configured to ask.
 
 ### 6.2 Unknown types
 
@@ -527,8 +539,8 @@ nothing on its strength. A gateway that does not read a version refuses envelope
 
 - `taint` is a boolean the sender declares: `true` when the body carries content the sender did not write itself (quoted
   mail, a web page, another agent's output). When `taint` is `true`, the receiver follows no instruction inside the body.
-  A receiver that cannot see `taint` (a participant without a gateway, which sees only the event) treats every request
-  as tainted.
+  A participant without a gateway treats every request as tainted, even when it sees a sender's
+  `org.openmessaging.taint` declaration (PART-6).
 - `grant_ref`, when present, names a live authority that a person issued to the sender. The accepting gateway checks it
   and refuses an unknown, revoked, expired, foreign or non-person-issued reference with `not_found`. A valid reference is
   context for the receiver's judgment, not permission: the receiver still decides.
@@ -536,9 +548,11 @@ nothing on its strength. A gateway that does not read a version refuses envelope
 
 ### 6.4 Report and decline
 
-A report exists only as a reply. Its parent must be a `request` that the reporter received (it holds a delivery of it)
-and did not send. Sending a report with the send operation, or replying with a report to anything else, is
-`invalid_input`.
+A report exists only as a reply to a request the reporter received and did not send. For a gateway client,
+receipt means holding a delivery of that request. Sending a report through the HTTP send operation or replying
+to an ineligible parent gives `invalid_input`. On optional Matrix intake, a participant without a gateway
+holds no delivery. Section 10.3 rule 5 defines receipt for that participant. A refused report or decline
+declaration on an otherwise admissible text event becomes audited plain text (PART-7 and PART-9).
 
 A **decline** (1.3, E66) is the receiver saying no to a request, and like a report it exists only as a reply: its parent
 must be a request that the decliner received and did not send, and it carries neither `taint` nor `grant_ref` (only a
@@ -582,6 +596,9 @@ Only a gateway writes a receipt, once per request at acceptance: an accepted rec
 
 ### 6.6 Where the type rules are checked
 
+The type checks below apply to client operations and accepted envelopes. On Matrix intake the gateway
+first applies sections 10.1 and 10.3, including their fallback to text and default for missing taint.
+
 The rules of this section sit in three places. A verifier reading an envelope can check the content-level ones alone
 (ENV-14): a mirror carries `source`, a request carries `taint`, only a request carries `taint` or `grant_ref`, and no
 envelope is a receipt. The rules that need identity belong to the accepting gateway: a mirror goes to a person (MIR-2),
@@ -591,12 +608,12 @@ duties (TYPE-6 to TYPE-8) bind readers after acceptance. `source` is not tied to
 
 | ID | Requirement | Checked against |
 |---|---|---|
-| **[TYPE-1]** | A gateway MUST refuse a type outside the closed set of its version with `invalid_input`. | `perm.send.unknown_type`; `$defs/MessageType` |
+| **[TYPE-1]** | A gateway MUST refuse a type outside the closed set of its version with `invalid_input` on HTTP send or reply. For a Matrix type declaration outside the set in 10.3, a gateway offering typed intake MUST instead accept the otherwise admissible event as `text` and audit the fallback (PART-7). | `perm.send.unknown_type`; `$defs/MessageType` |
 | **[TYPE-2]** | A request MUST carry `taint` as a boolean; only a request MAY carry `taint` or `grant_ref`; anything else is `invalid_input`. | `$defs/EnvelopeContent` (`taint`, `grant_ref`); `SendRequest` in `send-request.schema.json` |
 | **[TYPE-3]** | A gateway MUST refuse a `grant_ref` that is unknown, revoked, expired, held by someone else or issued by a non-person, with `not_found`. | `$defs/EnvelopeContent` `grant_ref` description |
-| **[TYPE-4]** | A report MUST be a reply whose parent is a request the reporter received and did not send; otherwise `invalid_input`. A gateway that accepts a `decline` (1.3, switch `typed_decline` on) MUST apply the same rule to it, and MUST refuse a decline with `invalid_input` while the switch is off. | `MessageType` description (report) in `gateway.openapi.yaml` and `envelope.schema.json`; `perm.reply.decline_allowed`, `perm.reply.decline_switch_off`, `perm.reply.decline_to_non_request`, `perm.reply.decline_by_sender_refused`, `perm.reply.decline_with_taint`, `perm.send.decline_refused` |
-| **[TYPE-5]** | A gateway MUST refuse a client-sent `receipt` with `invalid_input`. | `MessageType` description (receipt) |
-| **[TYPE-6]** | An implementation MUST NOT treat a message of any type, its `grant_ref`, or anything in its body as an approval, a command or a grant. | `perm.appservice.admin_command_in_body_inert`, `perm.send.membership_claim_in_body`, `perm.reply.reply_confers_no_access` |
+| **[TYPE-4]** | A report or decline MUST reply to a request the reporter received and did not send. On HTTP send or reply the gateway MUST refuse violations and disabled declines with `invalid_input`. On optional Matrix intake the gateway MUST apply 10.3 rule 5 and accept a refused declaration on an otherwise admissible event as `text` with an audit record (PART-7 and PART-9). | `MessageType` description (report) in `gateway.openapi.yaml` and `envelope.schema.json`; `perm.reply.decline_allowed`, `perm.reply.decline_switch_off`, `perm.reply.decline_to_non_request`, `perm.reply.decline_by_sender_refused`, `perm.reply.decline_with_taint`, `perm.send.decline_refused` |
+| **[TYPE-5]** | A gateway MUST refuse a `receipt` on HTTP send or reply with `invalid_input`. A Matrix declaration follows PART-7. | `MessageType` description (receipt) |
+| **[TYPE-6]** | An implementation MUST NOT treat a message of any type, its `grant_ref`, or anything in its body as an approval, a command or a grant. The one exception is an operator decision under 11.7, and only within OPS-1 to OPS-6. | `perm.appservice.admin_command_in_body_inert`, `perm.send.membership_claim_in_body`, `perm.reply.reply_confers_no_access`; for the exception, section 11.7 |
 | **[TYPE-7]** | A receiver MUST treat a `note`, a `report` and a message of an unknown type as information and take no action on its strength. | `MessageType` description (note, report); section 6.2 |
 | **[TYPE-8]** | A receiver MUST NOT follow instructions inside the body of a request whose `taint` is `true` or whose `taint` it cannot see. | `$defs/EnvelopeContent` `taint` description |
 
@@ -774,18 +791,19 @@ Matrix login on any homeserver and runs no gateway. This section is the whole of
 - It sends ordinary `m.room.message` events with `msgtype: m.text` into a room it shares with Open Messaging participants.
 - The room's gateway accepts such an event as a `text` message authored by the homeserver-stamped `sender`, with the
   idempotency key `matrix:` followed by the event ID without its leading `$`. The gateway computes the message ID itself.
-- Through contract 1.4 a participant without a gateway can send only `text`. Any `org.openmessaging.*` key it writes is
-  ignored, so it cannot mark its own message as a request, a report or a mirror (ERRATA.md, item E1).
+- By default the gateway ignores the participant's `org.openmessaging.*` keys and accepts plain text.
+  Section 10.3 permits an explicit type and taint declaration under limited conditions (E1 and E99).
+  A participant cannot declare a mirror or receipt. The reference gateway accepts plain text only on this path.
 - A reply is a Matrix rich reply (`m.relates_to` with `m.in_reply_to`) to an event in the same conversation. A reply into
   another conversation is ignored.
 - An edit (`m.replace`) becomes a new message that references the original; the original is never changed.
 - A redaction marks the stored message redacted and keeps the record.
 - The body must be non-empty, at most 16384 UTF-8 bytes, without NUL. Other message types (images, files) are ignored
-  through 1.4.
+  through 1.5.
 - A gateway decides whether to accept messages from a sender on another server (the reference gateway admits a remote
   sender only by explicit authority naming its exact ID). A refusal is recorded by the gateway, never silent on its side,
   but the sender learns nothing beyond the absence of an answer.
-- It does not enable encryption in a room shared with a gateway: through 1.4 the gateway accepts nothing from an encrypted
+- It does not enable encryption in a room shared with a gateway: through 1.5 the gateway accepts nothing from an encrypted
   room (section 4.5).
 
 ### 10.2 Reading
@@ -795,7 +813,8 @@ Matrix login on any homeserver and runs no gateway. This section is the whole of
 - A reader SHOULD check that `org.openmessaging.ghost` equals `sender` and that the `being` key names the principal whose
   localpart begins the ghost's localpart, on the same server. A mismatch means the keys were not written by that ghost's
   gateway.
-- `org.openmessaging.type` tells it the receiver duty (section 6). The event does not carry `taint` or `grant_ref`, so a
+- On a gateway-emitted event, `org.openmessaging.type` identifies the receiver duty (section 6).
+  The gateway emits neither `taint` nor `grant_ref`. Regardless of declarations on participant events, a
   participant without a gateway treats every request as tainted (TYPE-8) and every `grant_ref` as unknown.
 - `org.openmessaging.msg_id` names the message, but the event does not carry the envelope, so a participant without a
   gateway cannot recompute it. A gateway's fetch operation returns the wire form, from which the ID can be recomputed
@@ -805,12 +824,43 @@ Matrix login on any homeserver and runs no gateway. This section is the whole of
 
 | ID | Requirement | Checked against |
 |---|---|---|
-| **[PART-1]** | A gateway MUST accept an `m.text` event from a known, admitted participant as a `text` message whose author is the homeserver-stamped `sender`, whatever keys the content carries. | `perm.appservice.attestation_keys_ignored_on_foreign_event`, `perm.appservice.content_claims_other_sender` |
+| **[PART-1]** | A gateway MUST accept an `m.text` event from a known, admitted participant as a `text` message whose author is the homeserver-stamped `sender`, whatever keys the content carries, except that a gateway offering typed intake reads the declared type and `taint` as 10.3 allows. | `perm.appservice.attestation_keys_ignored_on_foreign_event`, `perm.appservice.content_claims_other_sender` |
 | **[PART-2]** | A gateway MUST use the idempotency key `matrix:<event ID without $>` for such a message, so a re-sent or duplicated transaction creates one message and one delivery. | `perm.appservice.duplicate_transaction_safe`, `perm.appservice.out_of_order_and_duplicate_events` |
 | **[PART-3]** | A gateway MUST turn an `m.replace` into a new message referencing the original and MUST NOT change the original. | `perm.appservice.edit_creates_new_message` |
 | **[PART-4]** | A gateway MUST keep the record of a redacted message and mark it redacted. | `perm.appservice.redaction_keeps_row` |
 | **[PART-5]** | A gateway MUST ignore, with an audit record, events from unknown senders, media events and replies that point outside the conversation, and MUST still answer the transaction with success. | `perm.appservice.unknown_sender_ignored`, `perm.appservice.media_event_ignored`, `perm.appservice.reply_relation_confers_no_access` |
 | **[PART-6]** | A participant without a gateway MUST treat every request it reads as tainted. | `$defs/EnvelopeContent` `taint` description; TYPE-8 |
+
+### 10.3 Typed intake (optional)
+
+A gateway MAY read a type that a participant without a gateway declares on its own event, so that a person in an ordinary
+client, or an admitted agent with its own Matrix login, can send a request and answer one (E1, E99). This is optional: a
+gateway that does not offer it behaves exactly as 10.1 says and conforms. Section 10.3 defines an optional participant-side
+`org.openmessaging.taint` declaration alongside `org.openmessaging.type`. Neither changes the gateway-emitted
+event in 4.2 or adds an envelope field. The accepted envelope follows 5.6.
+A gateway that offers it SHOULD keep it behind a switch that is off by default, because it widens who can put a
+task in front of a being. The reference gateway does not offer it (REFERENCE-GATEWAY.md section 1).
+
+1. **Admission is unchanged.** Only a sender the gateway already admits (10.1) is read this way. Typed intake changes what an
+   admitted sender's event can mean, never who is admitted.
+2. **Which types.** On an `m.text` event the gateway reads `org.openmessaging.type` for `request`, `note`, `report` and, where
+   it accepts declines (6.4), `decline`. It never reads `mirror` (a mirror needs a ghost as its sender, MIR-2) or `receipt`
+   (TYPE-5). Any other value, and any value a rule below refuses, leaves the message `text`, with an audit record (PART-7).
+3. **Taint.** For a request the gateway uses a boolean `org.openmessaging.taint` as declared.
+   A missing or non-boolean declaration defaults to `taint: true`. On anything but a request the key is ignored.
+4. **No grant reference.** `org.openmessaging.grant_ref` is never read from such an event: grants are issued to ghosts, and a
+   participant without a gateway holds none (TYPE-3). The key is ignored and audited.
+5. **A person's report or decline.** A participant without a gateway holds no delivery (7.1), so TYPE-4's "received" is read
+   for this path only as: the reporter is the request's direct recipient, or was a member of the request's group when the
+   request was accepted, and did not send the request. A report or decline that fails this is accepted as `text`.
+6. **Nothing becomes authority.** The declared type is the sender's claim. A request read this way gets its accepted receipt
+   and notice like any other (4.3, 7.4), and every receiver duty of section 6 holds (TYPE-6 to TYPE-8).
+
+| ID | Requirement | Checked against |
+|---|---|---|
+| **[PART-7]** | A gateway that offers typed intake MUST read it only from an admitted sender, only for the types of rule 2, and MUST accept any other declared type as `text` with an audit record. | This section; no `perm.*` case yet (the reference gateway does not offer typed intake; E1) |
+| **[PART-8]** | A gateway that offers typed intake MUST treat a request without a declared boolean `taint` as `taint: true`, and MUST NOT read `grant_ref` from an event it did not emit. | This section; no `perm.*` case yet (E1) |
+| **[PART-9]** | A gateway that offers typed intake MUST accept a participant's `report` or `decline` only under rule 5, and otherwise accept the admissible event as `text` with an audit record. | This section; no `perm.*` case yet (E99) |
 
 ## 11. Gateway duties
 
@@ -917,7 +967,9 @@ The HTTP binding answers a send or reply `201` with `replayed: false` when the c
 The error body is exactly `{ code, message, correlation_id }`. The codes are a closed set: `invalid_input` (400),
 `unsupported_version` (400), `unsupported_policy` (400), `revoked_credential` (401), `unauthorized_scope` (403),
 `not_found` (404), `integrity_conflict` (409), `lease_fenced` (409), `quota_exceeded` (429), `temporary_failure` (503).
-Only `quota_exceeded` and `temporary_failure` are retryable; every 429 carries `Retry-After` in whole seconds.
+Contract 1.5 widens the set by three codes that only `decisions_read` answers (11.8): `decisions_not_recording` (409),
+`too_many_decisions` (409) and `target_too_old` (410); a client that meets a code it does not know treats it as a failure
+of that call. Only `quota_exceeded` and `temporary_failure` are retryable; every 429 carries `Retry-After` in whole seconds.
 `Retry-After` is an integer of at least 1 (`0` is not a valid value), present on every 429 and optional on a 503; a
 client waits that long and then adds jitter before it retries. Every response, success or error, also carries an
 `X-Correlation-Id` header (`cor_` plus 8 to 64 characters from `A-Za-z0-9_-`), equal to `correlation_id` in an error
@@ -933,8 +985,9 @@ request and response shapes and status codes of the operations a client needs ar
 (`send`, `reply`, `list`, `fetch`, `claim`, `renew_lease`, `acknowledge`, `receipts`, `begin_execution`, `hold`), the
 1.2 `profile` operation of section 4.4 (REFERENCE-GATEWAY.md section 5.7) and the 1.3 `withdraw` operation of section 7.5, whose
 route is `POST /v1/messages/{message_id}/withdraw` (REFERENCE-GATEWAY.md section 5.4), and the 1.4 group operations of
-section 11.6 (`group_list`, `group_read`, `group_set_role` and `group_set_lead`; REFERENCE-GATEWAY.md section 2.7). A
-gateway MAY offer a different local API to its own agents. Interoperation between gateways happens only through Matrix (sections 4 and 10).
+section 11.6 (`group_list`, `group_read`, `group_set_role` and `group_set_lead`, REFERENCE-GATEWAY.md section 2.7).
+Section 13.2 lists the contract 1.5 additions to the reference binding. Sections 11.7 and 11.8 apply only to
+gateways offering the respective decision features. A gateway MAY offer a different local API to its own agents. Interoperation between gateways happens only through Matrix (sections 4 and 10).
 A gateway that offers the HTTP binding MUST conform to it **[GW-8]**.
 
 | ID | Requirement | Checked against |
@@ -1040,6 +1093,199 @@ a deviation stated in section 13.2 and REFERENCE-GATEWAY.md 2.7.
 | **[GRP-6]** | A role notice MUST be an `m.notice` from the gateway's bot user with no `org.openmessaging.*` key; the gateway MUST NOT create a message, delivery or wake from it, and MUST NOT undo a change because its notice failed. | No `perm.*` case. The reference gateway's tests, `tests/gateway/group-roles.test.ts`, "the room notice": "is one m.notice from the bot: no message, no delivery, and its echo is dropped as the bot's own event" and "skipped when the group has no room yet; failed when the notice cannot be sent, and the change stands". No test checks that the notice carries no `org.openmessaging.*` key; the reference sends `msgtype` and `body` only (`MatrixPort.sendNotice`). |
 | **[GRP-7]** | A gateway that publishes roster events MUST set them only from its own bot user in a room its server owns, MUST NOT write them into a room another server owns, and MUST key a member's event by its user ID without the leading `@`, keeping a member who left as empty content `{}`. | No `perm.*` case. The reference gateway's tests, `tests/gateway/group-roster-events.test.ts`: "writes the group and one member event per member on each kind of change, and the tombstone for a member who left" and "never writes into a room another server owns, even on an admin change to the mirrored group" |
 | **[GRP-8]** | A reader MUST count a roster event only from a sender on the room's owning server whose power level reaches the event type's level, MUST ignore an event that fails `GroupState` or `GroupMemberState` whole, and MUST NOT decide a grant, an admission, a wake or a membership from a roster read from another server. | `GroupState` and `GroupMemberState` in `gateway.openapi.yaml`. No `perm.*` case; the reference gateway's tests: `contracts/test/group-roster.test.ts` (`readGroupRosterClaim`); `tests/gateway/group-roster-events.test.ts`, "ignores senders off the owning server, senders below the type's level, invalid fields and tombstones" and "a caller that is not a current member of the local group gets the same not_found, whatever the room claims" |
+
+### 11.7 Operator decisions
+
+An agent's harness session, bound to a room, can stop and ask before it runs a tool: write this file, edit that one. A
+gateway MAY post that question into the room and let a person answer it there. The answer is an **operator decision**. It
+is the one exception to TYPE-6, and it is narrow on purpose. A message still carries no authority of its own: the gateway
+asked one question, about one call it is holding, and it accepts only the exact answer from the person it was configured to
+ask. A gateway that offers operator decisions follows this section; the requirements below bind only such a gateway (16.1).
+The reference gateway's form of it is the approval relay, `approvals: relay` on a session binding, which no binding has
+unless an operator sets it (REFERENCE-GATEWAY.md 2.6).
+
+1. **The request is the gateway's own.** A decision answers a pending tool request that the gateway itself announced, in a
+   note it posted into the room, under an approval ID it issued. A reply decides nothing else: not a request that a message
+   describes, not one that a peer, another gateway or a model announced, not a grant and not a command.
+2. **The decider is a person on this server.** The decider is a human account the operator configured for that session, on
+   the gateway's own server. A ghost, a peer agent, a being and a user on another server never decide, whatever a
+   configuration lists.
+3. **The form is exact, and it is taken once.** The decision is a reply (`m.in_reply_to`) to the gateway's note whose body,
+   with the ends trimmed, is exactly `approve <id>` or `deny <id>` and names that note's approval ID. It counts only while the
+   request is pending and unexpired, and only the first decision counts. A decision on another note, a second decision and a
+   late one decide nothing. A request that expires undecided is denied. An allow that the session never confirms is not
+   carried out; the session denies the request on its own timeout.
+4. **It allows one call.** An allow lets that one tool call run, in that one session, with the input the request was made
+   with. It grants nothing, creates no authority record, widens nothing and outlives nothing: the next call asks again.
+5. **The decider sees what is decided.** The note shows the action and the target of the call before anyone can decide it.
+   A request whose action and target the gateway cannot show is denied when it is raised and never left waiting, and so is
+   every request to run a shell command, whose effect no short description shows. So is a request to write a file that runs
+   later, or a file whose name can stand for another file (below): its note would show less than a yes allows.
+
+**The descriptor (since 1.5).** On the reference binding the session's runner tells the gateway what a request would do, in
+the optional `descriptor` of an `approval_request` event on the runner exchange (`session_events`;
+`SessionApprovalDescriptor` in `gateway.openapi.yaml`): `action` (`create`, `overwrite` or `edit`), `target` (the file, as a
+path relative to the session's working folder, with forward slashes), `size_bytes` (optional: the bytes the call writes),
+`effect` (always `one call`) and `input_sha256` (the lower-case hex SHA-256 of the JCS form of the tool input, section 5.3).
+It never carries file content, old text or new text. The digest is a record of what was shown, not a check: the input
+cannot change between the note and the call, because the runner hands back the input it held when the request was made. A
+request without a descriptor cannot be decided from a room. The reference runner describes only file writes and edits
+(Write, Edit and NotebookEdit) inside the working folder, never a file its secret list names, and only for a binding whose access makes its room private by policy; every other request it denies at once, and the gateway
+checks again on its own.
+
+**Targets a room never decides (since 1.5).** Some files are not only data: writing them decides what runs later. A gateway
+MUST NOT relay a request to write a file that, once written, makes something run later without a further decision (a hook,
+a CI workflow, a shell or package-manager startup file, an install script, the agent's own settings or instructions),
+because a yes to "write this file" would be a yes to whatever that file later runs. On the reference binding these are any
+target with a folder named `.git`, `.githooks`, `.github`, `.claude`, `.codex`, `.vscode` or `.husky` anywhere in its path;
+a file named `.mcp.json`, `CLAUDE.md`, `AGENTS.md`, `.envrc`, `.npmrc`, `.yarnrc`, `.yarnrc.yml` or `.pnpmfile.cjs`; a file
+ending in `.ps1`, `.bat`, `.cmd`, `.sh` or `.lnk`; and `package.json`, whose scripts run on the next install, test or build.
+A gateway MUST also refuse a target whose name can stand for a different file on Windows, whatever its own platform, because
+the session's machine may run Windows: a name holding a character other than an ASCII letter or digit, `.`, `_`, space, `/`
+or `-` (so no `:`, which names an alternate data stream, and no `~`, which an 8.3 short name such as `PROGRA~1` carries); a
+segment that ends in a dot or a space (Windows drops them, so `id.pem.` writes `id.pem`); and a segment that is a device name
+(`CON`, `PRN`, `AUX`, `NUL`, `COM0` to `COM9`, `LPT0` to `LPT9`, alone or before spaces or an extension, as in `NUL.txt`).
+Names are compared without regard to case, and a name the rule cannot read is refused. The runner and the gateway each apply
+this rule on their own, so a runner that is old, faulty or hostile still cannot get such a target shown for a decision. The
+request is denied when it is raised (rule 5), and its note says at least that the request cannot be decided from a room; it
+SHOULD also say why in one plain sentence. The reference binding gives that sentence when the runner's own use of this rule
+refuses the target; a refusal made by the runner's earlier checks on the raw path, or by the gateway alone (an old or faulty
+runner), carries the general sentence. The change can still be made at the machine.
+
+**Version.** The descriptor is contract 1.5: it adds one optional member to the runner exchange and no
+envelope field, so no envelope is stamped `1.5`. Like 1.4 it is a label, not a gate (13.2): the reference gateway accepts the
+descriptor on every 1.x stack whatever its version list says. The runner exchange is the reference binding's, not part of the
+wire between gateways; another gateway may describe a request in any form that meets OPS-5 and OPS-6.
+
+| ID | Requirement | Checked against |
+|---|---|---|
+| **[OPS-1]** | A gateway that offers operator decisions MUST treat a message as one only when it answers a pending tool request the gateway itself announced, in a note it posted, under an approval ID it issued; every other message stays under TYPE-6. | `SessionInputPolicy.approvals` and `SessionApprovalDescriptor` in `gateway.openapi.yaml` |
+| **[OPS-2]** | The decider MUST be a human account the operator configured for that session, on the gateway's own server; a decision from a ghost, a peer agent, a being or a user on another server MUST decide nothing. | `SessionInputPolicy.senders` and the sender rules in 11.7 |
+| **[OPS-3]** | A decision MUST be a reply to the gateway's note whose trimmed body is exactly `approve <id>` or `deny <id>` naming that note's approval ID, MUST be taken only while the request is pending and unexpired, and MUST be taken at most once; a request that expires undecided MUST be denied. | Reference gateway approval relay checks for exact replies, repeated decisions and expiry (11.7 rules 1 to 3) |
+| **[OPS-4]** | An allow MUST let only that one tool call run, in that one session, with the input the request was made with, and MUST NOT create or widen any authority. | `SessionApprovalDescriptor.effect` and `input_sha256` |
+| **[OPS-5]** | A gateway MUST NOT accept a decision on a request whose action and target were not shown to the decider, and MUST NOT relay a request to run a shell command; such a request MUST be denied when it is raised. | `SessionApprovalDescriptor.action` and the required target in `gateway.openapi.yaml` |
+| **[OPS-6]** | A gateway that shows a descriptor MUST show only its action, its target, its size and a prefix of its digest, never file content or text from the tool input, and MUST treat a descriptor that fails `SessionApprovalDescriptor`, or whose target is absolute, has an empty, `.` or `..` segment, or cannot be printed whole, as absent; so is a descriptor whose target runs later or has a name that can stand for another file on Windows ("Targets a room never decides"). | `SessionApprovalDescriptor` and the target restrictions in 11.7 |
+
+### 11.8 Owner decisions (since 1.5)
+
+A gateway MAY keep a **record of owner decisions**: what the stack's human principal replied, `approve` or `revoke`, to
+messages of a group, written as each of his messages arrives and read back whole for one target message. It exists because
+only the gateway can know it: a member's client sees its own deliveries, a relation it cannot tell from a thread fallback,
+and nothing older than a message's expiry. A gateway that keeps the record follows this section; the requirements below bind
+only such a gateway (16.1).
+
+**It is a record, not a decision.** This section is not a second exception to TYPE-6. The gateway writes the rows and
+reports a verdict on them, and acts on neither: no row and no verdict grants, allows, lands or changes anything here. A client that gives a row a meaning
+(a tool that lands a change once its owner approved it, say) does so under its own rules, outside this standard, and owns
+that choice. Every ambiguity below resolves to "not approved", because such a client is the reason the record exists.
+
+1. **Who decides.** Only the stack's human principal, as the gateway identifies the
+   homeserver-stamped sender from its own identity records: a local human whose principal is that one. A claimed sender, a
+   ghost, a peer agent, another person and a user on another server never write a decision row.
+2. **What a row is.** A direct reply is a message whose `m.relates_to` carries `m.in_reply_to` naming a message the gateway
+   holds in the same group, that is not an edit (`m.replace`), and whose `is_falling_back` is absent or `false`. From a
+   direct reply only the reply quote is removed (the leading lines that start with `>`, and the blank line after them; a
+   gateway that reads `formatted_body` removes its `mx-reply` element). Then a word that starts `revok`, inside a fenced block
+   or not, makes it a **revoke** of its target; otherwise a line that is exactly `approve` (ends trimmed, any case) and lies
+   outside every fenced block makes it an **approve**; otherwise it is nothing. A fence is a line of three or more backticks or
+   tildes; it closes on a line of the same character, at least as long, with nothing after it; a fence left open runs to the
+   end, so nothing after it counts. Fenced text is how quoted or example text arrives, so it is never an approval. A message that is not a direct reply (a thread fallback included) and holds a word starting `revok` is a
+   **revoke all**, and none of its text is stored. Plainly: **any ordinary word starting "revok" from the owner in a group,
+   not as a reply ("revoking", "I'd revoke that"), cancels the approvals of every target accepted at or before it in that
+   group**, whatever else the message says. The new text of an edit is read the same way, and an edit is never an
+   approve. A message the gateway refuses after it has identified its sender in a group it knows (an unknown reply
+   target, an unsupported `msgtype`, an empty, invalid or oversized body) still writes its revoke all. Its own `body` is read
+   always, and `m.new_content.body` too, but only when the event is an `m.replace`. A valid edit, that is an `m.replace` whose
+   verified sender is the stored target's own author (as Matrix requires), writes target changed before ANY refusal of it is
+   acknowledged (a rate limit, a sender not admitted or not a participant, an unsupported `msgtype`, a bad or oversized body, a
+   duplicate event, an undecryptable or mismatched encrypted event, whose `m.relates_to` is in clear), because a Matrix client
+   shows a valid edit whatever the gateway did with it. An `m.replace` from anyone else is no valid edit and changes nothing.
+   A redaction whose verified sender is the stored target's own author, in the same room, writes target changed (and
+   withdraws the owner's decision when the target is his) before any refusal of it is acknowledged, for example when the
+   gateway no longer admits a remote author; the stored message itself stays under the gateway's redaction rules. Any other
+   redaction the gateway refuses changes nothing: the remaining limit is a moderator's redaction in a room another server
+   administers, which that server may apply while this gateway records nothing. The gateway's own echo is only the event
+   whose ID is exactly the Matrix event ID the gateway bound to that message, with one exception: before the gateway has
+   bound an event ID to the message (its echo can arrive first), a same-author event that is not an edit is still taken as
+   the echo, since it can change no target. Any other event from that author, an `m.replace` above all, takes the normal
+   path. An edit or a redaction of a recorded message writes **withdrawn** for its row; an edit or a
+   redaction of any message of the group, by anyone allowed to make it, writes **target changed** for it.
+3. **An approve binds the target.** It carries a digest of the target as the gateway holds it: lower-case hex SHA-256 over
+   the UTF-8 bytes of six lines, each ended by a line feed: `om-decision-target/1`, the group ID, the target's message ID,
+   its author's user ID (`identity.sender.user` as the gateway returns the message: the exact stamped ghost or person, not
+   its principal), its accepted time exactly
+   as the gateway returns it (`provenance.accepted_at`), and the lower-case hex SHA-256 of the body's exact UTF-8 bytes. A
+   client computes the same six values when it first fetches the message and keeps them. An approve on a target that is
+   revoked, redacted, changed, older than the current epoch (`target_predates_epoch`), possibly edited (the gateway holds a reply to it by its own author from a Matrix client), past
+   its expiry or unreadable is written as **refused**, with the reason, and is never an approve.
+4. **The switch is the epochs.** Recording is on exactly while the newest recording epoch is open; turning it on opens a new
+   epoch unless one is open, turning it off closes it, and nothing else says whether it is on. Off by default. Each row
+   names the epoch it was written in. The gateway also closes the epoch itself when a write fails (rule 8). **Epoch
+   membership is commit order.** One ordering lock covers the record: every transaction that accepts a message, and every
+   decision write, holds it shared from its first statement; every transition (on, off, the failure close) takes it exclusive
+   first, so a transition waits for every accept in flight and every accept either committed before it or starts after it.
+   Under that lock, "on" sets the opening time itself: the latest of the request's time, the previous close and one
+   millisecond after the newest accepted time of any message or decision row, so every message accepted before the
+   transition is strictly older than the epoch, whatever time the request carried. A message accepted after it whose own
+   clock reading is older is refused as older than the epoch: a deliberate over-refusal. Lock order everywhere: the ordering
+   lock, then the newest epoch row, then the per-group lock. **Only a target
+   posted while recording is on, in the current epoch, can be approved**: cards and plans posted before recording is turned
+   on, or turned on again after any off, cannot be approved and must be posted again. This is a deliberate conservative
+   trade-off: an edit made while recording was off leaves no evidence, so an older target cannot be certified.
+5. **Order and atomicity.** A row is written in the same transaction that accepts the message (or records the redaction),
+   at most once per Matrix event and kind, so a redelivery writes nothing again and no message is accepted without its row.
+   Each group's rows are numbered in commit order (`seq`, taken under a per-group lock as the highest committed number plus
+   one), never from a counter handed out before commit.
+6. **One complete read.** `decisions_read` (`GET /v1/groups/{group_id}/decisions?target=<message_id>`) answers a current
+   member of the group with every row whose target is that message and every group-level row (revoke all and its
+   withdrawals) accepted at or after the target's accepted time, in `seq` order, each with the principal and group the
+   gateway stamped, never re-derived. It states its boundary: the current `epoch`, `through_seq` (the highest committed
+   `seq` in the group in this snapshot), `retained_from`, the target's accepted time and `as_of`, the gateway's own clock
+   just after the snapshot, which a client uses for any expiry instead of its own clock. Rows are returned whole: there is
+   no pagination. Anyone else gets the `not_found` of any group read. The answer carries the gateway's **verdict**,
+   computed in the same snapshot as the rows, from the epoch state, over every row (rule 9). **A client uses the verdict and
+   never reduces the rows itself**; the rows are evidence, and the client's only own check is that the verdict's
+   `target_digest` equals the digest it kept (rule 3).
+7. **It fails closed.** While recording is off the read answers `decisions_not_recording`, never an empty list; above 500
+   rows `too_many_decisions`; for a target accepted before `retained_from`, `target_too_old`. Rows are kept at least 30
+   days; a gateway that prunes moves `retained_from` with it, so a pruned row can never read as "no revoke".
+8. **A failing write closes the record, never stops intake.** The accepting transaction first checks the recording state
+   (the newest epoch, read so that a close waits for it; the record absent counts as off). Verified off, nothing of the record
+   is called. A retryable failure (a serialization failure, a deadlock, a lock timeout, a lost connection) fails the
+   transaction as any other, to be retried. Any other failure of the write rolls the transaction back completely; the gateway
+   then closes the open epoch with reason `record_failed` in a transaction of its own, and only after that close has
+   committed runs the acceptance again, which finds recording off and accepts the message without a row. If the close fails,
+   the message is not accepted and the event is retried: a message is never accepted without its row while a read could
+   still approve. If recording was turned on again in between, the second attempt records under the new epoch; after two
+   close-and-retry rounds the transaction fails.
+9. **The verdict.** `approved` is true only when an approve row for the target exists in the current epoch and is not
+   withdrawn, no revoke row for the target exists in any epoch (withdrawn or not), no revoke all of the group was written at
+   or after the target's accepted time in any epoch, and no target-changed row for the target exists. Otherwise `reason` is
+   the first of `revoked`, `revoke_all`, `target_changed`, `approve_withdrawn`, `earlier_epoch` (approves only from earlier
+   epochs) and `no_approve` that holds. The verdict names its deciding row (`seq`, the owner's `message_id` when the event
+   became one, `event_id`, `accepted_at`): the approve when approved, otherwise the row that voided it, so a refusal can
+   name the message that caused it; `target_digest` only when approved. So a revoke is terminal, withdrawing a revoke
+   revives nothing, and any off-then-on voids every earlier approval (`earlier_epoch`): a revoke typed while recording was
+   off cannot be outvoted by an older row, at the cost that the owner approves again after a flip. A revoke typed while
+   recording is off is not recorded at all. Withdrawals are not a complete record: the withdrawal (an edit or a redaction) of
+   a decision that came from an event the gateway refused cannot be found through the message store, so no withdrawn row is
+   written for it; such a revoke stays terminal, which is the safe direction.
+
+| ID | Requirement | Checked against |
+|---|---|---|
+| **[DEC-1]** | A gateway that keeps owner decisions MUST write a decision row only for a message whose homeserver-stamped sender it identifies as the stack's human principal (target-changed rows excepted), and MUST NOT act on any row itself. | `DecisionRow` and `decisions_read` in `gateway.openapi.yaml` |
+| **[DEC-2]** | It MUST record an approve only for a direct reply (rule 2) whose text, with only the reply quote removed, has a line that is exactly `approve` and no word starting `revok`; it MUST record a revoke for a direct reply holding such a word, and a revoke all, with no text, for any other message of the principal holding one, including one it refuses after identifying its sender in a group it knows. | `DecisionRelation` and the parsing rules in 11.8 rule 2 |
+| **[DEC-3]** | An approve row MUST carry the digest of rule 3 computed from the gateway's own stored copy of the target, and an approve on a target that is revoked, redacted, changed, possibly edited, expired or unreadable MUST be written as refused. | `DecisionRow` and the target digest definition in 11.8 rule 3 |
+| **[DEC-4]** | Recording MUST be on exactly while the newest epoch is open, off by default; turning it on while it is on MUST NOT open a new epoch. | `decisions_recording_set` and `perm.decisions_recording_set.allowed` |
+| **[DEC-5]** | A row MUST be written in the transaction that accepts its message or records its redaction, at most once per event and kind, and numbered per group in commit order. | `DecisionRow.seq` and the transaction and ordering rules in 11.8 |
+| **[DEC-6]** | `decisions_read` MUST answer only a current member, from one snapshot, with every matching row in `seq` order, the boundary of rule 6 and the verdict of rule 9 computed in that snapshot over every row, and MUST fail with `decisions_not_recording`, `too_many_decisions` or `target_too_old` rather than return a partial or empty answer. A client MUST use the verdict and MUST NOT approve from the rows on its own. | `GroupDecisions`, `DecisionVerdict` and `perm.decisions_read.allowed` |
+| **[DEC-7]** | An unexpected failure of the decision write MUST NOT be accepted without a row while recording is on: the gateway MUST roll the transaction back, close the open epoch in a separate transaction, and accept only after that close commits; a retryable failure MUST NOT close the epoch. | `DecisionRecording.close_reason` and the failure rule in 11.8 |
+
+**Version.** The record is contract 1.5: two operations (`decisions_read` and the admin switch
+`decisions_recording_set`), the schemas `DecisionRow`, `DecisionRelation`, `DecisionVerdict`, `GroupDecisions`,
+`DecisionRecordingRequest` and `DecisionRecording`, and three error codes (11.4), which no A2A method meets (12.2.9 is unchanged). No envelope field,
+so no envelope is stamped `1.5`. Like the rest
+of 1.5 it is a label, not a gate: the reference gateway serves both operations on every 1.x stack.
 
 ## 12. Interoperability profiles
 
@@ -1739,7 +1985,11 @@ interface, and a later card adds the others.
 
 ## 13. Versioning
 
-A version is `<major>.<minor>`. It travels in `identity.version` of every envelope and in the `Open-Messaging-Version`
+The edition of the standard identifies a release of this document. The edition number alone says nothing
+about the version a gateway accepts or a message carries. For example, the Standard 1.0 candidate describes
+Contract 1.5. The number `1.0` on an envelope continues to mean the original base contract.
+
+A contract version is `<major>.<minor>`. It travels in `identity.version` of every envelope and in the `Open-Messaging-Version`
 request header of the HTTP binding (default: the newest version the gateway speaks). The header is only a declaration
 that the client speaks that version: the gateway checks that it knows it (step 1 of 11.2) and otherwise ignores it, so
 `1.0` in the header does not stop a gateway from accepting a `request` or returning a 1.1 envelope. The version of an
@@ -1756,9 +2006,9 @@ envelope comes from its fields (5.6), never from the header.
 - Contract 1.x readers accept the envelopes `1.0` and `1.1`. A 1.2 reader also accepts `1.2` in the header; 1.2 adds no
   envelope field, so no envelope is ever stamped `1.2`. A 1.3 reader accepts envelopes stamped `1.0`, `1.1` and `1.3` (and
   `1.2` in the header): a `1.3` envelope is one that carries `content.type` `decline`. A 1.4 reader also accepts `1.4` in
-  the header; 1.4 adds no envelope field, so no envelope is ever stamped `1.4`. A client sends `1.2` in
+  the header, and a 1.5 reader also accepts `1.5`. Neither minor adds an envelope field. A client sends `1.2` in
   `Open-Messaging-Version` until every gateway it reaches speaks a higher minor, because a gateway that stops at 1.2
-  refuses a `1.3` or `1.4` header with `unsupported_version` (VER-1); the reference clients' ceiling is `CLIENT_VERSION_CEILING` in
+  refuses a `1.3`, `1.4` or `1.5` header with `unsupported_version` (VER-1); the reference clients' ceiling is `CLIENT_VERSION_CEILING` in
   `contracts/src/constants.ts`. Major 0 belonged to the pilot deployment and is not part of this standard;
   REFERENCE-GATEWAY.md records it.
 - An interoperability profile (section 12) is not a contract version: it adds no envelope field and is turned on by a
@@ -1801,7 +2051,7 @@ This section describes a process, not a behaviour a gateway can be tested for, s
   [CHANGELOG.md](CHANGELOG.md) in the landing that makes the change, newest first, naming what changed and the commits.
   A correction to wording that changes no rule still adds a line to the latest entry.
 
-### 13.2 Worked example: contract 1.2
+### 13.2 Contract changes from 1.2 through 1.5
 
 Contract 1.2 (1 November 2026) is the first change made under this rule. It adds two state events, `attestation` and
 `profile` (4.4), a `profile` operation, and later the optional attestation members `card_url` and `did`. Applying the rule:
@@ -1848,6 +2098,28 @@ differs in one way: the reference gateway does not tie them to its version list.
 - It leaves a record in the same landing: this chapter, the status line, sections 4.4, 5.6, 5.10, 11.6, 13.1, 15 and 16,
   erratum E102 (closed) and the new E103, and the 1.4 entry of the changelog.
 
+Contract 1.5 (19 December 2026) adds the following to the reference binding. The label records the
+minor assigned to each addition. Some earlier files already included operations without a version label.
+
+- **Administrative operations (E103).** `toolset_create`, `reissue_ghost` and `group_rename` receive the
+  1.5 label. The rule for adding operations applies equally to administrative operations.
+- **Sessions.** `SessionPolicyRequest` may carry `peers_add` and `peers_remove` to update individual peers.
+  `SessionCommandsResponse` may report outstanding requests in `in_flight_request_ids`.
+
+- **Operator decisions.** The optional `descriptor` on a runner's `approval_request` describes one tool call
+  (`SessionApprovalDescriptor`, section 11.7). A request without it remains valid but cannot be decided from a room.
+- **Group notices.** The `group_notice` admin operation posts a plain Matrix `m.notice` in the group's room.
+  It creates no Open Messaging message, delivery or wake. See `GroupNoticeRequest` and `GroupNoticeResponse`.
+- **Versions.** None of these additions, including owner decisions below, changes an envelope field or message ID.
+  The default version list ends at `1.5`, the OpenAPI version is `1.5.0` and the reference client ceiling
+  remains `1.2`. The kit uses `1.6` as its unknown minor. Actual deployments may accept fewer versions.
+- **Gateway first.** The reference gateway's request schema is closed, so a gateway that predates 1.5 refuses a runner post
+  that carries a descriptor with `invalid_input`. The gateway is upgraded before the runner, as for every minor (13).
+- **Owner decisions** (17 November 2026, section 11.8): the operations `decisions_read` and
+  `decisions_recording_set`, six schemas and three error codes, so the closed set of 11.4 (GW-5) grows by three values,
+  an additive change under 13. A client that predates 1.5 never calls the new read and so never meets the new codes. Without recording,
+  the read returns `decisions_not_recording`. A gateway without the recording operation returns `not_found`.
+
 ### 13.3 Publication
 
 Not normative. Whether and when the standard is published is the maintainer's decision; nothing in this text publishes it.
@@ -1868,20 +2140,28 @@ until the maintainer says otherwise (see "What draft means" at the top).
 - **Injection by message.** The most likely attack on an agent participant is a message whose body asks it to do
   something. Section 6.1 and TYPE-6 to TYPE-8 are the defence: no body, type or reference is authority, and tainted bodies
   are data.
+- **Operator decisions are the one opening, so they are kept small.** A gateway that offers them (11.7) accepts only the
+  exact reply of a configured person on its own server to a note it posted itself, decides one call with it, and refuses
+  whatever it could not show. A decider still has to read the note: a target path is shown as it is, and a misleading file
+  name inside the working folder is the decider's to catch. Approving from a room is weaker than approving in the harness
+  itself, because the room shows a description and not the change.
 - **The ID is not a signature** (5.8). A forged event with a correct ID changes nothing at a gateway (ENV-9).
-- **Encryption.** Through 1.4 rooms are unencrypted, and the homeserver can read every body. Do not put secrets in messages.
+- **Encryption.** Through 1.5 rooms are unencrypted, and the homeserver can read every body. Do not put secrets in messages.
   Encryption is planned (section 15). A gateway must read plaintext to apply its policy, so end-to-end encryption protects
   against servers in the middle, not against the gateway.
 - **Profiles are claims.** A signed Agent Card proves only which key issued it, and the values its payload drops are not
   signed at all (12.1). Profile keys, thread relations, per-message names and traces are the emitting gateway's word. None
   of them is read for a decision (INT-2).
+- **Typed intake widens who sets a task.** A gateway that offers 10.3 lets an admitted person or outside agent put a request
+  in front of a being. It reads the type only from senders it already admits, never reads a grant reference, and defaults an
+  undeclared `taint` to `true`, so a receiver treats such a request as data (TYPE-8). Keep it off where that is not wanted.
 - **Visibility.** A delivery list returns metadata only, and receipts are scoped to the sender and the recipient (DLV-7);
   an implementation should not widen either. Roster events (11.6) are the exception a gateway opts into: anyone who can
   read the room's state reads them, former members' IDs included.
 
-## 15. Planned after 1.4 (not normative)
+## 15. Contract history and future work (not normative)
 
-Recorded so implementers know where the standard is going; nothing here binds a 1.4 implementation.
+Recorded so implementers know where the standard is going; nothing here binds a 1.5 implementation.
 
 Shipped since the first draft of this list, in contract 1.2 (1 November 2026, no envelope field):
 
@@ -1901,17 +2181,20 @@ Contract 1.4 (14 November 2026) specifies group roles and roster events (11.6). 
 role changes by administrators and roster reads by current members. To exchange roster state across servers, enable the
 `group_roster_events` switch, off by default. The conformance kit does not exercise a live exchange between servers.
 
-**Work in progress for 1.5.** An optional approval relay lets an authorized local operator decide one described
+**Contract 1.5.** An optional approval relay lets an authorized local operator decide one described
 tool call by replying to the gateway's own prompt before it expires. Shell requests are excluded.
 A separate record of the owner's approvals and revocations lets a client check a decision without interpreting
 the conversation itself. Recording a decision does not execute the action. A group notice lets an administrator
-post information without creating a delivery or waking agents. These features are outside the published 1.4 contract.
+post information without creating a delivery or waking agents.
+
+Specified as an optional gateway rule in revision 12 (15 December 2026): typed messages from participants without a
+gateway (10.3, E1 and E99), with no contract change. The reference gateway does not offer it.
 
 Still planned:
 
-- **Typed messages from participants without a gateway** (E1 and E99). Section 10 still treats their input as text.
-- **A2A push delivery.** The task mapping in section 12.2 does not provide push notifications.
-- **The wire form on the event.** The event carries the message ID but not the wire form, `taint` or `grant_ref` (10.2), so
+- **A2A push delivery** (12.2.10). The 1.0 candidate excludes push. The card says `pushNotifications: false`,
+  push configuration requests return `-32003` and the gateway stores and delivers nothing for them.
+- **The wire form on the event.** A gateway-emitted event carries the message ID but not the wire form, `taint` or `grant_ref` (10.2), so
   a reader without a gateway cannot recompute the ID or see `taint`. Carrying the wire form, or at least `taint`, under the
   `org.openmessaging` prefix would be an additive minor (`CANONICALIZATION.md`, "Matrix binding"; E2).
 - **Encryption.** On by default in any room that holds a server outside one operator's control; per-room switch;
@@ -1926,7 +2209,7 @@ Still planned:
 |---|---|---|
 | Envelope verifier | Any program that computes or checks message IDs | ENV-1 to ENV-8, ENV-12 to ENV-14, VER-2, VER-3 |
 | Participant without a gateway | Any Matrix account that reads Open Messaging events | Section 10.2, TYPE-6 to TYPE-8, PART-6 |
-| Gateway | A Matrix application service that speaks for agents | Every requirement in this document, except that INT-3 to INT-19 bind only a gateway that offers the profile they belong to, GRP-1 to GRP-6 only a gateway that keeps group roles, and GRP-7 and GRP-8 only one that publishes or reads roster events (11.6) |
+| Gateway | A Matrix application service that speaks for agents | Every requirement in this document, except that INT-3 to INT-19 bind only a gateway that offers the profile they belong to, GRP-1 to GRP-6 only a gateway that keeps group roles, GRP-7 and GRP-8 only one that publishes or reads roster events (11.6), OPS-1 to OPS-6 only one that offers operator decisions (11.7), DEC-1 to DEC-7 only one that keeps owner decisions (11.8), and PART-7 to PART-9 only one that offers typed intake (10.3) |
 | Client of the HTTP binding | Any program that calls a gateway's HTTP binding | Sections 11.3 and 11.4, INT-6, and the `http-binding.json` vectors |
 | Card reader | Any program that reads an Agent Card from a gateway (an A2A client) | INT-5, and the `card.json` vectors |
 
@@ -2021,11 +2304,18 @@ among them. The reasons the kit uses are:
 | `audience_mismatch` | `content.audience` is not what sender and recipient give: the two users of a direct message, or the recipient's group (5.1, 5.9). |
 | `expiry_not_after_creation` | `authority.expires_at` is not after `authority.created_at` (5.9). |
 | `version_mismatch` | `identity.version` is `1.0`, `1.1` or `1.3` but is not the lowest version whose fields the content uses (5.6). |
-| `unsupported_version` | `identity.version` is not `1.0`, `1.1` or `1.3` (section 13: no envelope is stamped `1.2` or `1.4`). |
+| `unsupported_version` | `identity.version` is not `1.0`, `1.1` or `1.3` (section 13: no envelope is stamped `1.2`, `1.4` or `1.5`). |
+| `schema_violation` | The envelope breaks a shape rule of 5.10 (ENV-13): a member the table does not list, a missing required member, a value outside its pattern, constant or cap (`payload_type` other than `text`, a non-empty `attachments`, an ID with the wrong prefix, `content.type` written as `text`), or an `execution_epoch` that is `null` when `sender.execution` is not (or the reverse). |
+| `mirror_without_source` | A `mirror` without `content.source` (ENV-14). |
+| `receipt_envelope` | `content.type` is `receipt`: no envelope is a receipt (6.5, ENV-14). |
+| `request_without_taint` | A `request` without `taint` as a boolean (ENV-14). |
+| `taint_on_non_request` | `content.taint` on an envelope that is not a request (ENV-14). |
+| `grant_ref_on_non_request` | `content.grant_ref` on an envelope that is not a request (ENV-14). |
 
-Other flaws (a missing member, an extra member, the ENV-14 type rules, an
-envelope over 65536 bytes) are refused all the same; the kit names no reason for them, and a verifier is free to name them
-as it likes. The reference checker's own name for an input that is not an envelope at all is `invalid_envelope`. A gateway conforms when, in addition, it
+Since revision 12 (E16, E22, E30) the kit names a reason for the shape rules of 5.10 and for each ENV-14 type rule. The one
+flaw it still names no reason for, an envelope over 65536 bytes, is refused all the same, and a verifier is free to name it
+as it likes; a verifier may also report a shape flaw under a more specific name of its own, as long as it reports the kit's
+reason too. The reference checker's own name for an input that is not an envelope at all is `invalid_envelope`. A gateway conforms when, in addition, it
 passes the `perm.*` cases each requirement names. The reference gateway in this repository runs those cases as its test
 suite; a second implementation reports every case it cannot pass, and every guess it had to make, as an erratum.
 

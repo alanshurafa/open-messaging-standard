@@ -1,6 +1,6 @@
 # The reference gateway
 
-Updated 18 December 2026. Published contract 1.4.
+Updated 19 December 2026 for Contract 1.5 and the Standard 1.0 candidate.
 The text is licensed under CC BY 4.0 (`LICENSE-SPEC`) and the code under MIT (`LICENSE`).
 
 [Open Messaging](OPEN-MESSAGING.md) defines the duties of a conforming implementation. This companion describes
@@ -16,13 +16,14 @@ erratum ([ERRATA.md](ERRATA.md)). The longer history of how each rule arrived is
 |---|---|
 | Envelope and ID (section 5) | `contracts/src/canonical.ts` (JCS, SHA-256, base64url), `contracts/src/envelope.ts` (`buildEnvelope`, `verifyEnvelope`, `envelopeVersionFor`, `checkTypeRules`, `normaliseRequest`, `requestDigest`); the rule text is `contracts/CANONICALIZATION.md`. Schemas are generated from `contracts/src/schemas.ts` by `npm run generate`. |
 | Event keys (section 4) | `apps/gateway/src/appservice/dispatch.ts` (`eventContentFor`, `receiptEventContent`); key names in `contracts/src/constants.ts` (`MATRIX_EVENT_KEYS`). |
-| Intake from Matrix (sections 4, 10) | `apps/gateway/src/appservice/intake.ts`. |
+| Intake from Matrix (sections 4, 10) | `apps/gateway/src/appservice/intake.ts`. Typed intake (10.3, optional) is not offered: every `org.openmessaging.*` key on an event the gateway did not emit is ignored and audited (PART-1, `perm.appservice.attestation_keys_ignored_on_foreign_event`). The design for offering it, behind a switch off by default, is `docs/design/contract-1.3-proposal-2026-11-01.md`, section E1. |
 | Message types (section 6) | Content rules in `contracts/src/envelope.ts`; the report-parent rule and the `grant_ref` check in `apps/gateway/src/http/core.ts`. |
 | Deliveries, claims, receipts (section 7) | The `messaging` schema in Supabase (`supabase/migrations/`); states and transitions in `contracts/src/constants.ts` (`STATES`, `STATE_TRANSITIONS`, `DEAD_LETTER_REASONS`). |
 | Holds (section 8) | `messaging.holds`, the admin operations `hold`, `resume`, `list_holds`; the global wake switch. |
 | Order of checks, errors (section 11) | `CHECK_ORDER`, `ERROR_CODES`, `ERROR_HTTP_STATUS` in `contracts/src/constants.ts`; `contracts/permissions.md` is generated from `contracts/src/permissions.ts`. |
 | HTTP binding (section 11.5) | Routes, headers and shapes in section 5 below; `contracts/gateway.openapi.yaml`; the server in `apps/gateway/src/http/server.ts` and the operations in `apps/gateway/src/http/core.ts`. |
 | Interoperability profiles (section 12) | Agent Card, signature and profile mirror in `apps/gateway/src/a2a/` (`card.ts`, `signing.ts`, `profile-mirror.ts`), the A2A task mapping and JSON-RPC facade there too (`facade.ts`; section 12.2), the did:web alias in `contracts/src/attestation.ts` (`didWebAliasOf`); threads and the per-message profile in `apps/gateway/src/appservice/dispatch.ts`; the trace in `contracts/src/trace.ts`. Switches `a2a_card`, `a2a_facade`, `matrix_threads`, `trace_events` (`apps/gateway/src/runtime/flags.ts`), all off by default. |
+| Operator and owner decisions (sections 11.7 and 11.8) | `SessionInputPolicy`, `SessionApprovalDescriptor`, `DecisionRow` and `GroupDecisions` in the OpenAPI document. See 2.6 and 2.7 below. |
 | Versions (section 13) | `contracts/src/version.ts`, `contracts/src/stack.ts` (`OM_CONTRACT_VERSIONS`). |
 
 ## 2. Product features (not part of the standard)
@@ -96,7 +97,7 @@ old name (ERRATA.md, E6, E100).
 Tools and memory are two independent axes, each none, partial or full, expressed as grants and bundles
 (`bundle:workbench`, `bundle:companion`, `bundle:full`, `bundle:worker`). `whoami` returns the effective axes. The gateway
 sets a visible copy on each bound room as the state event `org.openmessaging.access`. Full design: `docs/PROTOCOL.md`
-section 14.
+section 14. A display-only `memory_path` can describe how a session reaches memory. It does not grant access.
 
 ### 2.6 Sessions publisher
 
@@ -105,6 +106,17 @@ state event `org.openmessaging.session` (the binding minus its secrets), and add
 to each published item. A turn that matches a secret pattern is held and replaced by a note shown as `m.notice`
 ("one turn held: <pattern name>"); this secret hold applies to every mirrored line. These keys are product extensions
 under the reserved prefix (standard section 4.4).
+
+**Tool requests and the approval relay** (standard 11.7). The `approvals` setting of `SessionInputPolicy`
+defaults to `display`. It posts a note and denies the request. The `none` setting denies silently. With `relay`,
+the operator can decide one eligible call by replying directly to the gateway's prompt. The gateway checks the
+configured human sender, local server, target, approval identifier and expiry. Shell requests and requests
+without a valid descriptor cannot be approved in a room. A decision applies once, to the described call only.
+
+**Session updates.** To add or remove individual peers, send `peers_add` or `peers_remove` in
+`SessionPolicyRequest`. A request cannot combine these lists with a full input policy or put a peer on both lists.
+On supported follower sessions, `SessionCommandsResponse.in_flight_request_ids` lists requests still outstanding.
+An omitted list provides no information about completion.
 
 ### 2.7 Groups, lineages, forks
 
@@ -154,6 +166,15 @@ under the reserved prefix (standard section 4.4).
   - **Versions.** The role operations work on every 1.x configuration of this gateway. For example, a gateway
     accepting versions through `1.2` can serve `group_read` with a `1.2` header and reject a `1.4` header with
     `unsupported_version`. Roster state carries the publishing gateway's version. See standard sections 11.6 and 13.2.
+- Group notice (contract 1.5). An administrator can post a plain `m.notice` with `group_notice`. This is
+  separate from a role change. Each call can post another notice, so a client should check the room before retrying
+  after an uncertain response. The notice creates no delivery and wakes no agent.
+- **Owner decisions** (contract 1.5, standard 11.8). Recording is off by default. An administrator can
+  open or close a recording period with `decisions_recording_set`. A current group member with a live execution
+  and permission to send or receive can call `decisions_read` for a target message. Check the target digest and
+  use the returned verdict. Treat any error as a lack of approval. The record itself never executes an action.
+  For example, `decisions_not_recording` means there is no active recording period. It does not mean that the
+  gateway found an empty list of decisions.
 - Lineages: a principal whose members are principals, with a reply policy (`all`, `any`), no store and no member grants.
 - Forks: a separate principal started from a snapshot of another's memory, with its own store, ghosts and grants and an
   origin record. No fork is planned (`docs/workflow/ROADMAP.md`, principle 4).
@@ -198,7 +219,7 @@ ID. These protections apply to message delivery. They do not guarantee that an e
 
 A stack is one homeserver with its server name, event key prefix and supported versions, selected by a committed file
 under `infra/stacks/<name>/stack.env` (`contracts/src/stack.ts`). The code defaults are the neutral 1.x stack:
-`open-messaging.org`, `org.openmessaging`, versions `1.0` to `1.4`, gateway bot `@openmessaging-gateway`.
+`open-messaging.org`, `org.openmessaging`, versions `1.0` to `1.5`, gateway bot `@openmessaging-gateway`.
 
 ### 3.1 The 0.x pilot stack and its aliases
 
@@ -264,7 +285,7 @@ the difference is an erratum. Every operation named here, `withdraw` apart, is u
 `profile` operation and the `1.2` version value; 1.3 adds the `1.3` version value, the `decline` message type, the
 dead-letter reason `withdrawn`, the grant class `memory:promote-auto` and the sender's `withdraw` operation, served only
 while its switch is on, 3.2; 1.4 adds the `1.4` version value and the group operations of 2.7, with `role` on
-`group_add_member`). Operator, memory, runner, session-binding and group operations are in the
+`group_add_member`). Contract 1.5 covers the additional operations and fields in standard 13.2. Operator, memory, runner, session-binding and group operations are in the
 file and not repeated.
 
 ### 5.1 Conventions

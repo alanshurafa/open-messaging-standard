@@ -19,7 +19,8 @@
 //                   ECMAScript number formatting (only safe integers may appear)
 //   id = "$" + base64url(SHA-256(UTF-8(serialisation))) without padding
 // plus the integrity checks the document states: body_digest, body limits, the single timestamp form, sorted unique mentions,
-// no duplicate keys, no lone surrogates, safe integers only.
+// no duplicate keys, no lone surrogates, safe integers only; and, for major 1 (standard 5.10 and 6.6, E16, E22, E30), the shape
+// rules (closed objects, required members, patterns and caps: `schema_violation`) and the content-level type rules of ENV-14.
 //
 // Two more kit files, checked from the standard's text in the same way (S37 unit 6):
 //   card.json          (format open-messaging-conformance-card/1, standard 12.1 and 12.5): each card's canonical payload (the card
@@ -328,6 +329,137 @@ export interface Problem {
   message: string;
 }
 
+// The shape rules of standard 5.10 (ENV-13, E16): every object closed, every required member present, every value in its
+// pattern or limit. Sorting, duplicates, timestamps, the body's bytes and NUL, the version and the type rules have reasons of
+// their own and are not repeated here.
+const SERVER_NAME = '[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::[0-9]{1,5})?';
+const PRINCIPAL_ID = new RegExp(`^@[a-z0-9]+(?:-[a-z0-9]+)*:${SERVER_NAME}$`);
+const USER_ID = new RegExp(`^@[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.ghost\\.[a-z0-9]+-[a-z0-9._=/+-]{1,200})?:${SERVER_NAME}$`);
+const prefixed = (prefix: string): RegExp => new RegExp(`^${prefix}_[A-Za-z0-9_-]{8,64}$`);
+const EXECUTION_ID = prefixed('exe');
+const CONVERSATION_ID = prefixed('cnv');
+const GROUP_ID = prefixed('grp');
+const GRANT_ID = prefixed('grt');
+const POLICY_DECISION_ID = prefixed('pol');
+const CREDENTIAL_ID = prefixed('crd');
+const TRANSPORT_ATTEMPT_ID = prefixed('tra');
+const IDEMPOTENCY_KEY = /^[A-Za-z0-9_.:-]{8,128}$/;
+const DIGEST = /^sha256:[A-Za-z0-9_-]{43}$/;
+const ROOM_ID = new RegExp(`^![A-Za-z0-9_-]{1,64}(?::${SERVER_NAME})?$`);
+const SOURCE_INTERFACE = /^[a-z0-9][a-z0-9.-]{0,63}$/;
+const SOURCE_CONVERSATION = /^[A-Za-z0-9._:/-]{1,128}$/;
+/** The types an envelope may carry (5.10): never `text`, which is written as the absence of the member (5.2 rule 5). `receipt`
+ * is in the schema's enum and is refused by the type rules (ENV-14), so it is not a shape flaw here. */
+const ENVELOPE_TYPES = ['note', 'mirror', 'request', 'report', 'receipt', 'decline'];
+
+function checkShape(envelope: Obj): string[] {
+  const out: string[] = [];
+  const closed = (name: string, value: unknown, required: string[], optional: string[] = []): value is Obj => {
+    if (!isObject(value)) {
+      out.push(`${name} is not an object`);
+      return false;
+    }
+    for (const key of required) if (!(key in value)) out.push(`${name}.${key} is missing`);
+    for (const key of Object.keys(value)) if (!required.includes(key) && !optional.includes(key)) out.push(`${name}.${key} is not a member of ${name}`);
+    return true;
+  };
+  const matches = (name: string, value: unknown, pattern: RegExp, maxLength?: number): void => {
+    if (typeof value !== 'string' || !pattern.test(value) || (maxLength !== undefined && value.length > maxLength)) out.push(`${name} does not match its pattern`);
+  };
+  const isPositiveInteger = (value: unknown): boolean => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+
+  closed('envelope', envelope, ['identity', 'content', 'authority'], ['provenance']);
+  const { identity, content, authority, provenance } = envelope;
+  if (closed('identity', identity, ['version', 'type', 'id', 'idempotency_key', 'sender', 'recipient', 'conversation_id', 'in_reply_to'])) {
+    if ('type' in identity && identity.type !== 'message') out.push('identity.type is not "message"');
+    if ('idempotency_key' in identity) matches('identity.idempotency_key', identity.idempotency_key, IDEMPOTENCY_KEY);
+    if ('sender' in identity && closed('identity.sender', identity.sender, ['principal', 'user', 'execution'])) {
+      const sender = identity.sender as Obj;
+      if ('principal' in sender) matches('identity.sender.principal', sender.principal, PRINCIPAL_ID, 128);
+      if ('user' in sender) matches('identity.sender.user', sender.user, USER_ID, 255);
+      if ('execution' in sender && sender.execution !== null) matches('identity.sender.execution', sender.execution, EXECUTION_ID);
+    }
+    if ('recipient' in identity) {
+      const recipient = identity.recipient;
+      if (isObject(recipient) && recipient.kind === 'group') {
+        if (closed('identity.recipient', recipient, ['kind', 'group_id'])) matches('identity.recipient.group_id', recipient.group_id, GROUP_ID);
+      } else if (isObject(recipient) && recipient.kind === 'user') {
+        if (closed('identity.recipient', recipient, ['kind', 'user'])) matches('identity.recipient.user', recipient.user, USER_ID, 255);
+      } else out.push('identity.recipient is not { kind: "user", user } or { kind: "group", group_id }');
+    }
+    if ('conversation_id' in identity) matches('identity.conversation_id', identity.conversation_id, CONVERSATION_ID);
+    if ('in_reply_to' in identity && identity.in_reply_to !== null) matches('identity.in_reply_to', identity.in_reply_to, ID_PATTERN);
+  }
+  if (closed('content', content, ['payload_type', 'body', 'body_digest', 'attachments', 'audience'], ['type', 'source', 'mentions', 'mention_room', 'grant_ref', 'taint'])) {
+    if ('payload_type' in content && content.payload_type !== 'text') out.push('content.payload_type is not "text"');
+    if ('type' in content && (typeof content.type !== 'string' || !ENVELOPE_TYPES.includes(content.type))) out.push('content.type is not a type an envelope carries (text is written as the absence of the member)');
+    if ('source' in content && closed('content.source', content.source, ['interface', 'conversation', 'turn', 'at'])) {
+      const source = content.source as Obj;
+      if ('interface' in source) matches('content.source.interface', source.interface, SOURCE_INTERFACE);
+      if ('conversation' in source) matches('content.source.conversation', source.conversation, SOURCE_CONVERSATION);
+      if ('turn' in source && !isPositiveInteger(source.turn)) out.push('content.source.turn is not an integer of at least 1');
+    }
+    if (Array.isArray(content.mentions)) {
+      if (content.mentions.length > 32) out.push('content.mentions holds more than 32 entries');
+      content.mentions.forEach((m, k) => matches(`content.mentions[${k}]`, m, USER_ID, 255));
+    }
+    if ('mention_room' in content && content.mention_room !== true) out.push('content.mention_room is not true');
+    if ('grant_ref' in content) matches('content.grant_ref', content.grant_ref, GRANT_ID);
+    if ('taint' in content && typeof content.taint !== 'boolean') out.push('content.taint is not a boolean');
+    if (typeof content.body === 'string' && content.body.length === 0) out.push('content.body is empty');
+    if ('body_digest' in content) matches('content.body_digest', content.body_digest, DIGEST);
+    if ('attachments' in content && !(Array.isArray(content.attachments) && content.attachments.length === 0)) out.push('content.attachments is not the empty array');
+    if ('audience' in content) {
+      const audience = content.audience;
+      if (isObject(audience) && audience.kind === 'direct') {
+        if (closed('content.audience', audience, ['kind', 'users']) && Array.isArray(audience.users)) {
+          if (audience.users.length !== 2) out.push('content.audience.users does not hold exactly two users');
+          audience.users.forEach((u, k) => matches(`content.audience.users[${k}]`, u, USER_ID, 255));
+        }
+      } else if (isObject(audience) && audience.kind === 'group') {
+        if (closed('content.audience', audience, ['kind', 'group_id'])) matches('content.audience.group_id', audience.group_id, GROUP_ID);
+      } else out.push('content.audience is not { kind: "direct", users } or { kind: "group", group_id }');
+    }
+  }
+  if (closed('authority', authority, ['created_at', 'expires_at', 'grant_refs', 'execution_epoch', 'policy_decision_id'])) {
+    if (Array.isArray(authority.grant_refs)) {
+      if (authority.grant_refs.length > 16) out.push('authority.grant_refs holds more than 16 entries');
+      authority.grant_refs.forEach((g, k) => matches(`authority.grant_refs[${k}]`, g, GRANT_ID));
+    }
+    if ('execution_epoch' in authority && authority.execution_epoch !== null && !isPositiveInteger(authority.execution_epoch)) out.push('authority.execution_epoch is not an integer of at least 1 or null');
+    if ('policy_decision_id' in authority) matches('authority.policy_decision_id', authority.policy_decision_id, POLICY_DECISION_ID);
+    if (isObject(identity) && isObject(identity.sender) && 'execution' in identity.sender && 'execution_epoch' in authority && (identity.sender.execution === null) !== (authority.execution_epoch === null)) {
+      out.push('authority.execution_epoch is not null exactly when identity.sender.execution is null');
+    }
+  }
+  if (provenance !== undefined && closed('provenance', provenance, ['accepted_at', 'credential_binding', 'transport_attempt_id', 'matrix_event_id', 'matrix_room_id'])) {
+    if ('credential_binding' in provenance) {
+      const binding = provenance.credential_binding;
+      if (isObject(binding) && binding.kind === 'ghost_credential') {
+        if (closed('provenance.credential_binding', binding, ['kind', 'credential_id'])) matches('provenance.credential_binding.credential_id', binding.credential_id, CREDENTIAL_ID);
+      } else if (isObject(binding) && binding.kind === 'matrix_user') {
+        if (closed('provenance.credential_binding', binding, ['kind', 'user'])) matches('provenance.credential_binding.user', binding.user, USER_ID, 255);
+      } else out.push('provenance.credential_binding is not a ghost_credential or a matrix_user binding');
+    }
+    if ('transport_attempt_id' in provenance) matches('provenance.transport_attempt_id', provenance.transport_attempt_id, TRANSPORT_ATTEMPT_ID);
+    if ('matrix_event_id' in provenance && provenance.matrix_event_id !== null) matches('provenance.matrix_event_id', provenance.matrix_event_id, ID_PATTERN);
+    if ('matrix_room_id' in provenance && provenance.matrix_room_id !== null) matches('provenance.matrix_room_id', provenance.matrix_room_id, ROOM_ID, 128);
+  }
+  return out;
+}
+
+/** The content-level type rules of standard 6.6 (ENV-14, E22, E30), one reason each. */
+function checkTypeRules(content: Obj): Problem[] {
+  const out: Problem[] = [];
+  const type = content.type;
+  if (type === 'mirror' && content.source === undefined) out.push({ reason: 'mirror_without_source', message: 'a mirror does not carry content.source' });
+  if (type === 'receipt') out.push({ reason: 'receipt_envelope', message: 'content.type is receipt, which is never stored as a message (6.5)' });
+  if (type === 'request' && typeof content.taint !== 'boolean') out.push({ reason: 'request_without_taint', message: 'a request does not carry taint as a boolean' });
+  if (type !== 'request' && content.taint !== undefined) out.push({ reason: 'taint_on_non_request', message: 'content.taint on an envelope that is not a request' });
+  if (type !== 'request' && content.grant_ref !== undefined) out.push({ reason: 'grant_ref_on_non_request', message: 'content.grant_ref on an envelope that is not a request' });
+  return out;
+}
+
 /**
  * Everything the document lets a verifier check on an envelope it was handed (a full envelope or the wire form without
  * provenance). Returns every problem, not only the first; an empty list means the envelope conforms.
@@ -425,7 +557,7 @@ export function checkEnvelope(envelope: Json): Problem[] {
   }
 
   // The version (standard 5.6): the lowest version of major 1 whose fields the envelope uses. 1.0, 1.1 and 1.3 are the only
-  // versions an envelope carries (no envelope is ever stamped 1.2 or 1.4, standard 13: contract 1.2 and contract 1.4 add no
+  // versions an envelope carries (no envelope is stamped 1.2, 1.4 or 1.5, standard 13: these three minors add no
   // envelope field; contract 1.3 adds content.type decline), so any other text is `unsupported_version`, and a known version
   // that is not the one the fields give is `version_mismatch`.
   const version = identity.version;
@@ -439,6 +571,11 @@ export function checkEnvelope(envelope: Json): Problem[] {
     const usesVersion11 = content.type === 'request' || content.type === 'report' || content.type === 'receipt' || content.grant_ref !== undefined || content.taint !== undefined;
     const expectedVersion = content.type === 'decline' ? '1.3' : usesVersion11 ? '1.1' : '1.0';
     if (version !== expectedVersion) add('version_mismatch', `identity.version ${version} is not ${expectedVersion}, the lowest version whose fields the content uses`);
+  }
+  if (version !== '0.1' && version !== '0.2') {
+    // Major 1 only (the frozen major 0 had other shapes): the shape rules of 5.10 and the type rules of ENV-14.
+    for (const message of checkShape(envelope)) add('schema_violation', message);
+    problems.push(...checkTypeRules(content));
   }
   return problems;
 }
@@ -711,7 +848,11 @@ function checkCardFile(file: string, data: Obj): CaseResult[] {
 export const ERROR_STATUS: Readonly<Record<string, number>> = {
   invalid_input: 400, unsupported_version: 400, unsupported_policy: 400, revoked_credential: 401, unauthorized_scope: 403,
   not_found: 404, integrity_conflict: 409, lease_fenced: 409, quota_exceeded: 429, temporary_failure: 503,
+  // Since 1.5 (standard 11.8): only decisions_read answers these three.
+  decisions_not_recording: 409, too_many_decisions: 409, target_too_old: 410,
 };
+/** The 1.5 codes no A2A method can meet (only decisions_read answers them, and the A2A interface never calls it). */
+const DECISION_CODES = ['decisions_not_recording', 'too_many_decisions', 'target_too_old'];
 export const RETRYABLE = ['quota_exceeded', 'temporary_failure'];
 const CORRELATION_ID = /^cor_[A-Za-z0-9_-]{8,64}$/;
 
@@ -1295,7 +1436,7 @@ function checkA2aFile(file: string, data: Obj): CaseResult[] {
     push(name, failures);
   }
   if (Array.isArray(data.refusals)) {
-    const missing = Object.keys(ERROR_STATUS).filter((c) => !refused.has(c));
+    const missing = Object.keys(ERROR_STATUS).filter((c) => !DECISION_CODES.includes(c) && !refused.has(c));
     push('refusals_cover_every_gateway_code', missing.length === 0 ? [] : [`no refusal case for ${missing.join(', ')}`]);
   }
 

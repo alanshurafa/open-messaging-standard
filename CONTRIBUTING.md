@@ -40,7 +40,7 @@ The contracts in `contracts/` are versioned by the rule of section 13 of the sta
 
 - A fix to the words of a contract document (a description, a permission case, a paragraph of `CANONICALIZATION.md`)
   changes no version.
-- Adding an optional field, an operation, an enum value or a message type is a **minor** version (1.4 next). It lands in
+- Adding an optional field, an operation, an enum value or a message type is a **minor** version. It lands in
   the contract files, the standard's text and requirement tables, and the kit, together.
 - Changing an existing message ID, the canonical form, a hashed field or the meaning of a state is a **major** version. It
   is recorded as an erratum and never made in place.

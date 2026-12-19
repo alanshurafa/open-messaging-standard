@@ -25,17 +25,18 @@ how a proposal becomes part of the standard. It will change as the project grows
 
 ## Versions
 
-- The standard's version is the contract version it describes. Contract versions follow section 13 of the standard:
-  additive changes are minors, anything that would change an existing message ID, the canonical form, a hashed field or
-  the meaning of a state is a major, and a released version never changes.
-- A revision of the text that adds no contract version keeps the version number and is named in the changelog by its date
-  and commit.
-- "Draft" ends when the maintainer says so, with a changelog entry.
+- The edition identifies the text. The contract version identifies the wire rules. The Standard 1.0 candidate
+  describes Contract 1.5. A new edition alone never changes the version in a message or an HTTP header.
+- Section 13 governs contract versions. Additive changes are minors, including new administrative operations.
+  A change to an existing message ID, canonical form, hashed field or state meaning requires a major.
+  Released contracts never change in place.
+- Each revision has a dated changelog entry. The maintainer records the decision to leave draft there.
+  Publishing a contract does not declare the edition final.
 
-## Decisions waiting on the maintainer
+## Outstanding items
 
-Deferred errata that need a decision rather than more work say "awaiting the maintainer's decision" in their disposition.
-Today these are typed messages from participants without a gateway (E1, with E99) and A2A push delivery.
+[ERRATA.md](docs/standard/ERRATA.md) records the disposition of each remaining item. Section 10.3 makes typed
+intake optional. A2A push delivery is outside the first edition.
 
 ## Changing this file
 

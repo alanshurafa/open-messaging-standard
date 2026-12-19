@@ -32,4 +32,4 @@ client belongs to the people who build it; tell us too if the standard made the 
 
 ## Supported versions
 
-The current draft (1.4) and every released contract version (1.0 to 1.4) are in scope.
+The Standard 1.0 candidate and every released contract version (1.0 through 1.5) are in scope.

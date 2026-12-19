@@ -7,9 +7,38 @@ standard has no revision numbers of its own, so a revision is named by its date 
 below are this file's labels, in the order the revisions landed. Clock times inside a night are not recorded: several build
 machines committed with drifting clocks, so the landing order is the order of the history, not of the stamps.
 
-The standard's version is the contract version it describes (section 13), so a revision of the text that adds no contract
-minor does not change the version. Errata numbers (E1 to E103) are never reused or renumbered; their status is in
-[ERRATA.md](ERRATA.md).
+Starting with Contract 1.5, the edition of the standard and the version of the wire contract are identified separately.
+A revision of the text alone never changes a contract. Errata numbers are never reused or renumbered.
+See [ERRATA.md](ERRATA.md) for their status.
+
+## Contract 1.5 and the Standard 1.0 candidate · 19 December 2026
+
+Contract 1.5 is additive. The standard remains a draft. Revision 13 completes the contract and updates
+the public governance rules to distinguish a document edition from a wire version.
+
+### Upgrading from 1.4
+
+- The default gateway accepts the `1.5` header. The reference client ceiling remains `1.2`.
+  Upgrade the gateway before using new fields. Existing deployments may accept a shorter version list.
+  No new envelope stamp, message ID rule or permission grant follows from the upgrade.
+- The optional `descriptor` describes one pending tool request (11.7). An operator's reply can decide one call.
+  A shell request or an undescribed action cannot be approved from a room.
+- The optional owner decision record (11.8) adds `decisions_read` and `decisions_recording_set`.
+  Only the read returns `decisions_not_recording`, `too_many_decisions` or `target_too_old`.
+  A client treats each as a lack of approval.
+- `group_notice` posts a plain notice without a delivery or wake. The reference session binding also gains
+  optional `peers_add`, `peers_remove` and `in_flight_request_ids`.
+- E103 closes with the 1.5 labels for `toolset_create`, `reissue_ghost` and `group_rename`.
+  Earlier implementations may already serve these operations.
+
+### Standard and kit
+
+Revision 12, prepared 15 December, makes typed intake optional for admitted Matrix participants (10.3, E1 and E99).
+The reference gateway still accepts plain text only on this path. A2A push remains future work.
+The kit gains 15 rejection cases for invalid shapes and type rules. E16, E22, E23, E30 and E85 close.
+Section 5.10 now includes `decline` in the type table. Section 10.3 distinguishes participant declarations
+from gateway-emitted events. The four files contain 301 cases. The unknown-minor example moves to `1.6` and all valid message IDs are unchanged.
+The kit exercises offline behavior. The final Standard 1.0 release still awaits interoperability verification.
 
 ## Draft 1.4 documentation update, 18 December 2026
 
@@ -22,6 +51,12 @@ minor does not change the version. Errata numbers (E1 to E103) are never reused 
   The [draft 1.4 release](https://github.com/alanshurafa/open-messaging-standard/tree/draft-1.4) remains the
   published baseline. No contract, fixture, message ID, requirement or erratum status changes in this update.
 - Public documentation commit [`da59437`](https://github.com/alanshurafa/open-messaging-standard/commit/da59437e088aa8f053c29f42d92b3bb60253cc74).
+
+## Standard revision 11 · 15–17 November 2026
+
+Sections 11.7 and 11.8 defined operator and owner decisions while Contract 1.5 was in development.
+E104 closed with the explicit exception to TYPE-6 for a reply to the gateway's own approval prompt.
+The approval descriptor, group notice and owner decision record are included in the Contract 1.5 release above.
 
 ## Contract 1.4, 14 November 2026
 
