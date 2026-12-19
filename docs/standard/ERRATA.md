@@ -133,7 +133,8 @@ for each.
 
 ## Resolution record
 
-The [Contract 1.5 release](CHANGELOG.md) records the resolution of E16, E22, E23, E30, E85, E103 and E104.
+Public commit [`d697522`](https://github.com/alanshurafa/open-messaging-standard/commit/d697522262e53101b25e33eb8554c03cda00ba4a) records the resolution of
+E16, E22, E23, E30, E85, E103 and E104 in the [Contract 1.5 release](CHANGELOG.md).
 E1 and E99 are stated and accepted.
 
 ## Disposition of entries not closed

@@ -13,7 +13,8 @@ See [ERRATA.md](ERRATA.md) for their status.
 
 ## Contract 1.5 and the Standard 1.0 candidate · 19 December 2026
 
-Contract 1.5 is additive. The standard remains a draft. Revision 13 completes the contract and updates
+Public commit [`d697522`](https://github.com/alanshurafa/open-messaging-standard/commit/d697522262e53101b25e33eb8554c03cda00ba4a) contains the Contract 1.5 release.
+The contract is additive. The standard remains a draft. Revision 13 completes the contract and updates
 the public governance rules to distinguish a document edition from a wire version.
 
 ### Upgrading from 1.4
