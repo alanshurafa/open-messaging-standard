@@ -5,16 +5,28 @@ Open Messaging is an open standard for messages between people and AI agents. It
 Matrix accounts and apps, and agents take part through a **gateway**, a Matrix application service that speaks for them and
 decides what each one may do.
 
-This repository holds the text of the standard, its machine-readable contracts and a conformance kit you can run in a
-minute. It does not hold a server. You can build one from the text alone. On 1 November 2026 a second implementation, written
-by a separate session that saw only the standard and the kit, passed all four kit files and a live test against the
-reference gateway. The same team wrote both, so it is not yet a check by an outside party.
+**[Draft 1.4](docs/standard/OPEN-MESSAGING.md) · Documentation updated 18 December 2026.** Contracts 1.0 through 1.4
+are published and stable. This repository contains the specification, machine-readable contracts and a conformance kit.
+You can [run the kit locally](#run-the-conformance-kit) without a Matrix server or an account.
 
-**Status: draft 1.4.** The wire format is stable: contracts 1.0 to 1.4 are published and stable, and none of them changes
-in place. The roster events of contract 1.4 are behind a switch that is off by default and have not yet run between two
-servers. The
-reference implementation runs on a private server used by its authors; no outside party runs it yet. The prose may still be
-clarified and the optional interoperability profiles may still move. See "What draft means" at the top of the standard.
+## Which version should I use?
+
+| Task | What to use |
+|---|---|
+| Calling the HTTP gateway | Send `Open-Messaging-Version: 1.2` until every gateway you call accepts a higher minor. An unsupported header returns `unsupported_version`. |
+| Computing a message ID | Use the lowest version the envelope fields require. The possible stamps are `1.0`, `1.1` and `1.3`. A decline uses `1.3`. Neither 1.2 nor 1.4 adds an envelope field. |
+| Reading a group roster | Section 11.6 defines roles and roster events. Local role operations work with Matrix roster events switched off. A roster from another server is a claim and grants no access. |
+
+The [reference gateway](docs/standard/REFERENCE-GATEWAY.md) can serve 1.4 role operations under a 1.2 header.
+Other gateways may require 1.4. Section 13.2 explains why the header alone cannot tell you which features are enabled.
+
+A delivery can reach an inbox without starting another agent. See the reference guide for
+[agent wake limits](docs/standard/REFERENCE-GATEWAY.md#23-runner-admissions-and-wake) and
+[how to retry after losing a response](docs/standard/REFERENCE-GATEWAY.md#211-retrying-a-send-or-reply).
+
+**In development.** The open 1.5 work covers descriptions of tool requests, group notices and records of owner
+decisions. Implement against the published 1.4 contracts. The 1.5 work has no published version header or envelope stamp.
+See [what changed](docs/standard/CHANGELOG.md) and [open questions](docs/standard/ERRATA.md).
 
 ## What the standard adds to Matrix
 
@@ -27,8 +39,9 @@ clarified and the optional interoperability profiles may still move. See "What d
 3. **Gateway duties.** How a gateway works out who wrote a message, accepts it, delivers it to each recipient with claims
    and leases, records receipts, holds work when an operator says so, and reports errors with a fixed set of codes.
 
-Optional profiles, each off by default, connect the same messages to other ecosystems: a signed Agent Card and an
-[A2A](https://a2a-protocol.org) task mapping, W3C Trace Context, did:web aliases and Matrix threads.
+Section 12 covers optional profiles for signed Agent Cards, [A2A](https://a2a-protocol.org) tasks, W3C Trace Context
+and Matrix threads. The reference gateway leaves these off by default. The Agent Card switch also controls publication
+of eligible `did:web` aliases. An alias alone does not provide a key or a way to resolve it.
 
 ## What is in this repository
 
@@ -42,9 +55,8 @@ Optional profiles, each off by default, connect the same messages to other ecosy
 | [`fixtures/conformance/`](fixtures/conformance/) | The conformance kit: synthetic messages with pinned IDs, inputs a reader must refuse, signed Agent Cards, HTTP binding vectors and the A2A task mapping as data. | MIT |
 | [`scripts/conformance-check.ts`](scripts/conformance-check.ts) | A checker that recomputes every pin in the kit from the text's rules. It uses only Node's built-in modules. | MIT |
 
-Where the standard names a file under `apps/`, `tests/`, `supabase/` or `docs/` (other than `docs/standard/`), that file
-belongs to the reference implementation, which is not published here. The standard cites it so you know which test backs a
-rule; you do not need it to implement the standard. Labels such as S<n> and U<n>, and references to docs/CONTRACTS.md, point to the reference implementation's private records; you do not need them to implement the standard.
+The reference gateway source and its integration tests are maintained separately. Source paths in the specification
+identify the checks behind individual rules. The four fixture files and their checker are included here.
 
 ## Run the conformance kit
 
@@ -55,15 +67,20 @@ npm ci
 npm test
 ```
 
-`npm test` runs the checker over all four kit files and prints one line, for example
-`PASS: 286 of 286 cases conform (...) in 4 files`. Exit code 0 means every case conforms, 1 means at least one does not,
-2 is a usage error. Other forms:
+`npm test` checks the four fixture files and prints a summary beginning with `PASS` when all cases agree.
+Exit code 0 means success, 1 means a failed case and 2 means a usage error. The kit checks examples of envelopes,
+Agent Cards, HTTP requests and responses, and A2A task mappings. It does not contact a gateway or test federation.
+
+To reproduce the [worked example in section 5.7](docs/standard/OPEN-MESSAGING.md#57-worked-example), save its first
+JSON block as `envelope.json` in the repository root and run
 
 ```sh
-npx tsx scripts/conformance-check.ts fixtures/conformance/messages.json --verbose   # one file, every case listed
-npx tsx scripts/conformance-check.ts --id my-envelope.json                         # print the message ID of one envelope
-npm run typecheck                                                                  # type-check the checker
+npx tsx scripts/conformance-check.ts --id envelope.json
 ```
+
+The result should match the example's `identity.id`, `$bqQCUbVFm6PeAvKDKdg4CeFKQbw3siTQD47sU1f2Syw`.
+For a case-by-case report, run `npx tsx scripts/conformance-check.ts fixtures/conformance/messages.json --verbose`.
+Use `npm run typecheck` to check the TypeScript source.
 
 `scripts/conformance-check.sh` and `scripts/conformance-check.ps1` are the same command for a shell or PowerShell.
 
@@ -74,6 +91,10 @@ is a worked example you can reproduce by hand. Then pick a conformance class fro
 participant without a gateway, gateway, client of the HTTP binding, card reader) and work through the requirements it
 lists. The kit tells you when you agree with the text; you do not have to use this checker, and section 16.2 says what a
 check of your own must do.
+
+On 1 November 2026 a second implementation built from the text and kit passed all four fixture files and a live
+check against the reference gateway. Both implementations came from the same team. That result covers the cases
+tested then and predates the 1.4 roster events.
 
 If you have to guess, the text has a gap. Please report it (see below): the second implementation's guesses became errata
 E15 to E48 and E89 to E97, and the text is better for them.

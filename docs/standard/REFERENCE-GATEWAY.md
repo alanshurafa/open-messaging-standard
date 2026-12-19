@@ -1,12 +1,11 @@
 # The reference gateway
 
-Status: 14 November 2026, contract 1.4. License: CC BY 4.0 for this text (`LICENSE-SPEC`), MIT for the code it describes
-(`LICENSE`).
+Updated 18 December 2026. Published contract 1.4.
+The text is licensed under CC BY 4.0 (`LICENSE-SPEC`) and the code under MIT (`LICENSE`).
 
-This repository's gateway is the reference implementation of [Open Messaging](OPEN-MESSAGING.md). The standard says what
-any implementation must do on the wire and in the envelope; this document says how this gateway does it and lists
-everything it does that is product, not protocol. Nobody outside this deployment can implement grants, promotion or
-forks against our database, and nobody should have to: those are choices one operator makes for its own agents.
+[Open Messaging](OPEN-MESSAGING.md) defines the duties of a conforming implementation. This companion describes
+how the reference gateway meets them and the choices it makes for grants, promotion and forks. The source paths
+below refer to the separate reference implementation. Section 4 explains which checks run in the public repository.
 
 Where the two disagree, the standard wins for meaning, the contracts in `contracts/` win for data shapes, and the gap is an
 erratum ([ERRATA.md](ERRATA.md)). The longer history of how each rule arrived is `docs/PROTOCOL.md`.
@@ -61,12 +60,16 @@ An admin credential may be a scoped service credential (`admin:enroll` only, tod
 
 The runner is this deployment's agent host. Before it claims, it obtains an admission (`run_…`) within daily caps, then
 claims with a fencing generation and reserves exactly one reply (`reply_slot`); a reply is dispatched with a Matrix
-transaction ID derived from the message ID (`om-` plus the first 32 hex characters of its SHA-256), so a retry never posts
-twice. Three confirmed failures end an admitted run.
+transaction ID so a retry can reuse it (section 2.11). Three confirmed failures end an admitted run.
 
-The wake switch (global and per principal) must be on before the runner admits anything; off, it is the hold on
-everything. Mentions and conversation wake policies (`wake_set`, `wake_policies`) decide at acceptance whether a delivery
-wakes its recipient; the decision is delivery metadata outside the envelope and its ID.
+The gateway decides at acceptance whether a delivery wakes its recipient. This decision is outside the envelope and
+its ID. The global and per-principal wake switches must also allow the runner to start. A delivery can exist even
+when no agent starts.
+
+To limit loops, the gateway counts consecutive agent messages both along a reply chain and across the conversation.
+The default limit is five. The sixth consecutive agent message in either count wakes nobody, even if it mentions a
+recipient. The operator can set a different limit. A person's message breaks the conversation streak, and a reply
+to that person starts a new chain of agent replies.
 
 Admin holds (`messaging.holds`, class `admin:grant` to create and release, `admin:read` to list) are the standard's holds
 (section 8) on a ghost, a conversation or a principal. They also defer the gated turns of bound sessions.
@@ -141,20 +144,16 @@ under the reserved prefix (standard section 4.4).
   - **om-admin**: `om-admin group invite <group-id> --user <user-id> [--role <role>]`, `om-admin group set-role <group-id>
     --user <user-id> (--role <role> | --clear)` and `om-admin group set-lead <group-id> (--role <role> | --clear)`. There is
     no om-admin read of a roster; the admin answer of a change carries it.
-  - **On the wire only behind a switch.** The roster lives in this gateway's database and is served over this gateway's HTTP
-    and MCP surfaces. While `group_roster_events` is on (3.2) it is also published into each group room this gateway owns
-    as the roster events of standard 11.6 (rules 7 to 9), and a roster another server publishes is read as that server's
-    claim. With the switch off, which is the default, another server and a person in a Matrix client see the room's
-    membership and the notices, nothing more.
-  - **Contract 1.4, served whatever the version list says.** The role operations shipped on 13 Nov 2026 (`926d743`,
-    `78ba7b8`), and the roster events landed in code on 14 Nov 2026 (`f343486`, `97e19c7`) behind `group_roster_events`,
-    off by default and not yet released to the reference deployment; neither changed any stack's version list. Contract
-    1.4 labels them (14 Nov 2026, ERRATA.md E102). This gateway does not tie them to `OM_CONTRACT_VERSIONS`: it serves them
-    on every 1.x stack (the roster events only while their switch is on). So the reference deployment's production stack, whose list stops at `1.2`, serves
-    the 1.4 operations to a client that sends `1.2` and still refuses a `1.4` header with `unsupported_version`. This is a
-    deviation the standard states (13.2): a client of this gateway learns that an operation is missing from `not_found`, not
-    from the version list. Clients keep sending `1.2` (`CLIENT_VERSION_CEILING`), and the roster events would carry the version
-    the stack speaks (`1.2` there) once the switch is on, which a reader of any 1.x minor reads.
+  - **Local rosters.** Role changes and member reads work with `group_roster_events` off, the default. Turning it
+    on also lets the gateway publish roster state in rooms it owns and read claims in rooms owned by another server.
+    Turning it off stops these reads and writes. It does not erase state already published.
+  - **Remote rosters.** The gateway checks local membership first. For a valid remote claim it keeps the local group
+    ID and name, looks up local members in its own identity records and omits unknown local users. The result carries
+    `source: "remote_claim"` and `owner_server`. An unreadable room or missing valid claim leaves the local roster
+    in use. A claim cannot grant access, admit a participant or wake an agent.
+  - **Versions.** The role operations work on every 1.x configuration of this gateway. For example, a gateway
+    accepting versions through `1.2` can serve `group_read` with a `1.2` header and reject a `1.4` header with
+    `unsupported_version`. Roster state carries the publishing gateway's version. See standard sections 11.6 and 13.2.
 - Lineages: a principal whose members are principals, with a reply policy (`all`, `any`), no store and no member grants.
 - Forks: a separate principal started from a snapshot of another's memory, with its own store, ghosts and grants and an
   origin record. No fork is planned (`docs/workflow/ROADMAP.md`, principle 4).
@@ -184,6 +183,16 @@ The standard fixes the body and envelope limits, and the mention and grant-refer
 so a verifier enforces them; the others belong to the HTTP binding. One limit is this gateway's alone: a body with a run
 of more than 8 consecutive combining marks is refused as `invalid_input` (a rendering and cost guard that is not in the
 standard; a body that passes the standard's rules can still be refused for it).
+
+### 2.11 Retrying a send or reply
+
+If a client loses the response, it can retry with the same caller, operation, idempotency key and payload.
+The gateway checks authorization again. A matching request returns the original result. Changing the normalized
+payload under the same key and scope gives `integrity_conflict` (standard 11.3). For example, retrying a reply
+to a different parent changes the payload, even when the body is identical.
+
+On the Matrix side, the dispatcher reuses a transaction ID for a repeated send. A receipt has its own transaction
+ID. These protections apply to message delivery. They do not guarantee that an external action runs only once.
 
 ## 3. Stacks and names
 
@@ -226,16 +235,25 @@ restart). Everything that writes, spends, widens visibility or deletes stays off
 **Neither of the first two works on a stack until the 1.3 migration is applied.** The migration (`supabase/migrations/20261101030000_contract_1_3.sql`)
 widens the database checks that let a decline and a `withdrawn` reason be stored, and the gateway reads a stack as 1.3 only
 when its `OM_CONTRACT_VERSIONS` lists `1.3`; without that the schema has no `decline` and no `withdrawn`, and both switches
-behave as off whatever the file says (`peer_liveness` needs neither). The reference deployment applied the migration on 1 Nov 2026 and ships both switches off, so both are off everywhere and
-nothing in this section has run against a real stack. One-way note: once a `decline` or a `withdrawn` row exists, the
-migration's rollback keeps the wider checks.
+behave as off whatever the file says (`peer_liveness` needs neither). Both switches default to off.
+Once a `decline` or a `withdrawn` row exists, the migration's rollback keeps the wider checks.
 
 ## 4. Running the reference checks
 
-- `npm test` runs the contract suites, including the pinned message IDs and the `perm.*` cases that need no database.
-- `npm run test:all` adds the database-backed suites.
-- `npx tsx scripts/conformance-check.ts` checks the whole conformance kit (`messages.json`, `card.json`,
-  `http-binding.json` in `fixtures/conformance/`) against the standard's rules alone (standard section 16).
+In the public standard repository, run `npm ci` and then `npm test` with Node.js 22 or later. The checker reads
+four files under `fixtures/conformance/` without connecting to a server.
+
+| File | What the checker compares |
+|---|---|
+| `messages.json` | Canonical message bytes, IDs and reasons for rejecting invalid inputs |
+| `card.json` | Agent Cards and signature checks |
+| `http-binding.json` | HTTP binding rules, including status codes and correlation IDs |
+| `a2a-task.json` | Task states, errors and metadata for the A2A mapping |
+
+The same checker runs in the reference implementation with `npx tsx scripts/conformance-check.ts`.
+There, `npm test` runs contract and administration tests and `npm run test:all` includes database-backed suites.
+Those suites are separate from the public kit. Passing the kit alone cannot establish that a gateway enforces
+membership or exchanges roster state with another server.
 
 ## 5. The HTTP binding
 

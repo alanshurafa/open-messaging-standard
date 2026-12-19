@@ -11,6 +11,17 @@ The standard's version is the contract version it describes (section 13), so a r
 minor does not change the version. Errata numbers (E1 to E103) are never reused or renumbered; their status is in
 [ERRATA.md](ERRATA.md).
 
+## Draft 1.4 documentation update, 18 December 2026
+
+- Clarified how to choose an HTTP header and an envelope version, with a group roster example in section 13.2.
+  The reference guide explains remote roster checks, agent wake limits and how to retry a send or reply.
+  E102 now cites the published 1.4 commit.
+- Added instructions to reproduce the message ID in section 5.7 and listed the four offline checks. The kit does
+  not establish live interoperability between servers.
+- Section 15 outlines work on tool requests, group notices and owner decisions. Contract 1.5 remains open.
+  The [draft 1.4 release](https://github.com/alanshurafa/open-messaging-standard/tree/draft-1.4) remains the
+  published baseline. No contract, fixture, message ID, requirement or erratum status changes in this update.
+
 ## Contract 1.4, 14 November 2026
 
 Group roles and the roster events. A minor, additive, and a label rather than a gate (section 13.2). The maintainer's

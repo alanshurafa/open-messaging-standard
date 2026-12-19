@@ -1,11 +1,13 @@
 # Open Messaging 1.4
 
-Status: draft standard, 14 November 2026. Contract version 1.4 (`Open-Messaging-Version: 1.4`) for the HTTP binding;
-clients send `1.2` until every gateway they reach speaks a higher minor (section 13).
+Status: draft standard, updated 18 December 2026. The latest published contract is 1.4 (14 November 2026).
+For HTTP requests, send `Open-Messaging-Version: 1.2` until every gateway you reach accepts a higher minor (section 13).
+The header declares a contract version the client supports. The envelope version depends on its fields.
 Envelopes are stamped `1.0`, `1.1` or `1.3` (section 5.6): contract 1.2 adds discovery (the attestation and profile state
 events of section 4.4 and the `profile` operation) and no envelope field; contract 1.3 adds the `decline` message type
 (stamped `1.3`), the dead-letter reason `withdrawn` and the grant class `memory:promote-auto`; contract 1.4 adds group
 roles (section 11.6: the role operations and the roster state events) and no envelope field.
+
 Section 12 adds optional interoperability profiles, each behind a switch that is off by default.
 License: the text of this document is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0,
 `LICENSE-SPEC` at the repository root). The contracts, the conformance kit and all code are MIT (`LICENSE`).
@@ -31,8 +33,8 @@ changelog ("Publication") dates it by the first commit of the public repository.
 roles (section 11.6) and erratum E102. Revision 10 (14 November 2026) is draft 1.4: it makes group roles and the roster
 events contract 1.4, closes E102 and opens E103.
 
-Companion documents: [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) describes the reference implementation in this
-repository and everything that is product rather than protocol. [ERRATA.md](ERRATA.md) lists known gaps between this text
+Companion documents: [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) describes how the reference gateway
+implements the standard and which features are specific to that gateway. [ERRATA.md](ERRATA.md) lists known gaps between this text
 and the contracts. [CHANGELOG.md](CHANGELOG.md) lists every revision of this text and every contract minor; section 13.1 says how both change.
 
 ## 0. How to read this document
@@ -1837,14 +1839,12 @@ differs in one way: the reference gateway does not tie them to its version list.
   `role` on `group_add_member` with two optional answer members, the optional answer members `room_state`, `source` and
   `owner_server`, the schemas of 11.6 and two state events (`org.openmessaging.group` and `org.openmessaging.group.member`).
   No existing message ID, the canonical form, a hashed field or the meaning of a state changes.
-- It adds **no envelope field**, so no envelope is stamped `1.4`. Like 1.2, the new version appears only in the
-  `Open-Messaging-Version` header and in the list of versions a stack reads.
-- **A label, not a gate.** The reference gateway serves every 1.4 operation, and publishes and reads roster events while
-  their switch is on, on every 1.x stack whatever its version list says. A stack whose list stops at 1.2, as the reference
-  deployment's production stack does, still refuses a `1.4` header with `unsupported_version` (VER-1) while it serves the
-  1.4 operations to a client that sends `1.2`. A client of the reference gateway learns that an operation is missing from
-  `not_found` on it, not from the version list. This is the reference gateway's choice, not a rule of this standard: another
-  gateway may serve the 1.4 operations only where its list names 1.4.
+- It adds **no envelope field**. An implementation that upgrades to 1.4 keeps the same envelope versions and IDs.
+  Roster events are Matrix room state. Their `version` is the publishing gateway's contract version (11.6).
+- **Example of a header check.** A reference gateway configured to accept headers through `1.2` refuses a
+  `1.4` header with `unsupported_version` (VER-1). The same gateway can serve `group_read` to a current member
+  under a `1.2` header. The reference gateway serves the role operations independently of its version list.
+  Other implementations may require 1.4. The separate roster switch controls publishing and reading Matrix state.
 - It leaves a record in the same landing: this chapter, the status line, sections 4.4, 5.6, 5.10, 11.6, 13.1, 15 and 16,
   erratum E102 (closed) and the new E103, and the 1.4 entry of the changelog.
 
@@ -1894,17 +1894,23 @@ Shipped since the first draft of this list, in contract 1.2 (1 November 2026, no
 Shipped in contract 1.3 (1 November 2026): the `decline` type, the dead-letter reason `withdrawn` and the grant class
 `memory:promote-auto` (sections 6.4, 7.2, 7.5 and the permission matrix), and in the reference gateway the `typed_decline`
 and `sender_withdraw` switches (off by default, `e0c8976`), the parent rule for a decline, the sender's withdraw operation
-and the A2A mapping of a decline to `REJECTED` and of `withdrawn` to `CANCELED` (E66, E68, E83). The 1.3 migration is
-applied by the reference deployment on 1 Nov 2026 with both switches off, so neither is in use on any stack it runs yet.
+and the A2A mapping of a decline to `REJECTED` and of `withdrawn` to `CANCELED` (E66, E68, E83). In the reference gateway,
+declines and withdrawals also require support for 1.3 (REFERENCE-GATEWAY.md section 3.2).
 
-Specified in contract 1.4 (14 November 2026): group roles (11.6), including the roster events through which a gateway on
-another server reads a group's roles as the owning server's claim (this list's former item "Rosters across servers"). The
-role operations run on the reference deployment. The roster events are implemented in the reference gateway behind the
-switch `group_roster_events`, off by default, and have not yet run between two servers.
+Contract 1.4 (14 November 2026) specifies group roles and roster events (11.6). The reference gateway supports local
+role changes by administrators and roster reads by current members. To exchange roster state across servers, enable the
+`group_roster_events` switch, off by default. The conformance kit does not exercise a live exchange between servers.
+
+**Work in progress for 1.5.** An optional approval relay lets an authorized local operator decide one described
+tool call by replying to the gateway's own prompt before it expires. Shell requests are excluded.
+A separate record of the owner's approvals and revocations lets a client check a decision without interpreting
+the conversation itself. Recording a decision does not execute the action. A group notice lets an administrator
+post information without creating a delivery or waking agents. These features are outside the published 1.4 contract.
 
 Still planned:
 
-- **Typed messages from participants without a gateway** (ERRATA.md, item E1).
+- **Typed messages from participants without a gateway** (E1 and E99). Section 10 still treats their input as text.
+- **A2A push delivery.** The task mapping in section 12.2 does not provide push notifications.
 - **The wire form on the event.** The event carries the message ID but not the wire form, `taint` or `grant_ref` (10.2), so
   a reader without a gateway cannot recompute the ID or see `taint`. Carrying the wire form, or at least `taint`, under the
   `org.openmessaging` prefix would be an additive minor (`CANONICALIZATION.md`, "Matrix binding"; E2).
