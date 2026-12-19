@@ -21,6 +21,7 @@ minor does not change the version. Errata numbers (E1 to E103) are never reused 
 - Section 15 outlines work on tool requests, group notices and owner decisions. Contract 1.5 remains open.
   The [draft 1.4 release](https://github.com/alanshurafa/open-messaging-standard/tree/draft-1.4) remains the
   published baseline. No contract, fixture, message ID, requirement or erratum status changes in this update.
+- Public documentation commit [`da59437`](https://github.com/alanshurafa/open-messaging-standard/commit/da59437e088aa8f053c29f42d92b3bb60253cc74).
 
 ## Contract 1.4, 14 November 2026
 
