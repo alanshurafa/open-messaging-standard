@@ -13,7 +13,8 @@ See [ERRATA.md](ERRATA.md) for their status.
 
 ## Open Messaging Standard 1.0 · 21 December 2026
 
-The maintainer approved the first edition for publication. Revision 14 takes the standard out of draft.
+The maintainer approved the first edition for publication. [Revision 14](https://github.com/alanshurafa/open-messaging-standard/commit/e334bc0d3237b20b4486c34c0a2bcb003080adc6)
+takes the standard out of draft.
 The [`v1.0` edition](https://github.com/alanshurafa/open-messaging-standard/tree/v1.0) describes
 [Contract 1.5](https://github.com/alanshurafa/open-messaging-standard/tree/contract-1.5). The contract files,
 conformance kit, message IDs, envelope versions and HTTP version negotiation are unchanged.
