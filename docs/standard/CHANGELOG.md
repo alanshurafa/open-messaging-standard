@@ -11,10 +11,22 @@ Starting with Contract 1.5, the edition of the standard and the version of the w
 A revision of the text alone never changes a contract. Errata numbers are never reused or renumbered.
 See [ERRATA.md](ERRATA.md) for their status.
 
+## Open Messaging Standard 1.0 · 21 December 2026
+
+The maintainer approved the first edition for publication. Revision 14 takes the standard out of draft.
+The [`v1.0` edition](https://github.com/alanshurafa/open-messaging-standard/tree/v1.0) describes
+[Contract 1.5](https://github.com/alanshurafa/open-messaging-standard/tree/contract-1.5). The contract files,
+conformance kit, message IDs, envelope versions and HTTP version negotiation are unchanged.
+
+- Section 10.2 distinguishes a gateway's claims from a participant's type and taint declarations.
+- Section 5.1 of the reference guide lists the three owner-decision errors defined in sections 11.4 and 11.8.
+- Typed intake under section 10.3 remains optional. The reference gateway accepts ordinary participant messages
+  as plain text. Agent-to-agent push delivery remains outside this edition.
+
 ## Contract 1.5 and the Standard 1.0 candidate · 19 December 2026
 
 Public commit [`d697522`](https://github.com/alanshurafa/open-messaging-standard/commit/d697522262e53101b25e33eb8554c03cda00ba4a) contains the Contract 1.5 release.
-The contract is additive. The standard remains a draft. Revision 13 completes the contract and updates
+The contract was additive. The standard remained a draft at that release. Revision 13 completes the contract and updates
 the public governance rules to distinguish a document edition from a wire version.
 
 ### Upgrading from 1.4

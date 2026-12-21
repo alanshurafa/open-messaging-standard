@@ -1,6 +1,6 @@
-# Open Messaging Standard 1.0 candidate · Contract 1.5
+# Open Messaging Standard 1.0 · Contract 1.5
 
-Status: draft standard, 19 December 2026. Contract 1.5 is the wire contract for this candidate.
+**Published 21 December 2026.** This first edition specifies Contract 1.5.
 The standard edition names the document. Use the contract version for HTTP, and the rules in 5.6 for envelopes.
 For HTTP requests, send `Open-Messaging-Version: 1.2` until every gateway you reach accepts a higher minor (section 13).
 The header declares a contract version the client supports. The envelope version depends on its fields.
@@ -16,10 +16,9 @@ Section 12 adds optional interoperability profiles, each behind a switch that is
 License: the text of this document is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0,
 `LICENSE-SPEC` at the repository root). The contracts, the conformance kit and all code are MIT (`LICENSE`).
 
-**What "draft" means.** The first edition of the standard is a candidate pending interoperability work.
-The published wire contracts 1.0 through 1.5 are stable. A later contract change requires an additive minor
-or a new major under section 13. Clarifications, optional profiles, [errata](ERRATA.md) and additional
-conformance cases can still change before the maintainer declares the edition final in the [changelog](CHANGELOG.md).
+**What this edition covers.** The [`v1.0` tag](https://github.com/alanshurafa/open-messaging-standard/tree/v1.0)
+identifies the first edition and its conformance kit. The published wire contracts 1.0 through 1.5 remain stable.
+Section 13 governs changes. See the [changelog](CHANGELOG.md) for revisions and [errata](ERRATA.md) for known gaps.
 
 **Reporting a defect.** Open an issue in the repository that publishes this text. Name the section or requirement ID (for
 example **[ENV-5]**), quote what the text says, say what you expected and why, and, where you can, attach the input that
@@ -27,7 +26,7 @@ shows it (an envelope, a card, a request) or a proposed kit vector. A confirmed 
 [ERRATA.md](ERRATA.md) under the process of section 13.1 (and 16.3); entries are never renumbered. Report a security problem
 privately as `SECURITY.md` in the same repository says, never in a public issue.
 
-**Version history.** Revisions 1 to 8 of this draft (1 November 2026) were private working drafts; each is an entry in
+**Version history.** Revisions 1 to 8 of the standard (1 November 2026) were private working drafts; each is an entry in
 [CHANGELOG.md](CHANGELOG.md). Draft 1.3 as of revision 8 is the first public release of the text; its entry in the
 changelog ("Publication") dates it by the first commit of the public repository. Revision 9 (14 November 2026) adds group
 roles (section 11.6) and erratum E102. Revision 10 (14 November 2026) is draft 1.4: it makes group roles and the roster
@@ -37,6 +36,7 @@ Revision 12 (15 December 2026) is release candidate `1.0-rc1`: typed messages fr
 an optional gateway rule (section 10.3, E1 and E99), the kit gains the shape and type-rule reject vectors (E16, E22, E30),
 and A2A push delivery is recorded as future work (section 15). Revision 13 (19 December 2026) completes
 contract 1.5, closes E103 and separates the edition of the text from the version used on the wire.
+Revision 14 (21 December 2026) publishes Standard 1.0 and clarifies the reading rules in section 10.2.
 
 Companion documents: [REFERENCE-GATEWAY.md](REFERENCE-GATEWAY.md) describes how the reference gateway
 implements the standard and which features are specific to that gateway. [ERRATA.md](ERRATA.md) lists known gaps between this text
@@ -808,9 +808,11 @@ Matrix login on any homeserver and runs no gateway. This section is the whole of
 
 ### 10.2 Reading
 
-- The author of an event is its `sender`, as stamped by the sender's homeserver. Every `org.openmessaging.*` key is the
-  emitting gateway's claim: evidence about which being, ghost and execution spoke, not authority.
-- A reader SHOULD check that `org.openmessaging.ghost` equals `sender` and that the `being` key names the principal whose
+- The author of an event is its `sender`, as stamped by the sender's homeserver. On an event emitted by a gateway,
+  the `org.openmessaging.*` keys are that gateway's claims about which being, ghost and execution spoke.
+  On a participant's own event, the type and taint fields in section 10.3 are the participant's declarations.
+  Neither source of claims confers authority.
+- On a gateway-emitted message, a reader SHOULD check that `org.openmessaging.ghost` equals `sender` and that the `being` key names the principal whose
   localpart begins the ghost's localpart, on the same server. A mismatch means the keys were not written by that ghost's
   gateway.
 - On a gateway-emitted event, `org.openmessaging.type` identifies the receiver duty (section 6).
@@ -1986,7 +1988,7 @@ interface, and a later card adds the others.
 ## 13. Versioning
 
 The edition of the standard identifies a release of this document. The edition number alone says nothing
-about the version a gateway accepts or a message carries. For example, the Standard 1.0 candidate describes
+about the version a gateway accepts or a message carries. For example, Standard 1.0 describes
 Contract 1.5. The number `1.0` on an envelope continues to mean the original base contract.
 
 A contract version is `<major>.<minor>`. It travels in `identity.version` of every envelope and in the `Open-Messaging-Version`
@@ -2130,8 +2132,7 @@ to 13 name, the conformance kit (`fixtures/conformance/`, the four files of 16.2
 files that say how the project is run (`README.md`, `CONTRIBUTING.md`, `GOVERNANCE.md`, `SECURITY.md`,
 `CODE_OF_CONDUCT.md`). It keeps the paths this text uses. The source of the reference gateway is not part of it: where this
 text names a file under `apps/`, `tests/`, `supabase/` or `docs/` (other than `docs/standard/`), that file belongs to the
-reference implementation and is cited so a reader knows which check backs a rule, not so the reader can run it. Labels such as S<n> and U<n>, and references to docs/CONTRACTS.md, point to the reference implementation's private records; you do not need them to implement the standard. The status line stays "draft standard"
-until the maintainer says otherwise (see "What draft means" at the top).
+reference implementation and is cited so a reader knows which check backs a rule, not so the reader can run it. Labels such as S<n> and U<n>, and references to docs/CONTRACTS.md, point to the reference implementation's private records; you do not need them to implement the standard. The [changelog](CHANGELOG.md) records the maintainer's decision to publish each edition.
 
 ## 14. Security considerations
 
@@ -2192,7 +2193,7 @@ gateway (10.3, E1 and E99), with no contract change. The reference gateway does 
 
 Still planned:
 
-- **A2A push delivery** (12.2.10). The 1.0 candidate excludes push. The card says `pushNotifications: false`,
+- **A2A push delivery** (12.2.10). Standard 1.0 excludes push. The card says `pushNotifications: false`,
   push configuration requests return `-32003` and the gateway stores and delivers nothing for them.
 - **The wire form on the event.** A gateway-emitted event carries the message ID but not the wire form, `taint` or `grant_ref` (10.2), so
   a reader without a gateway cannot recompute the ID or see `taint`. Carrying the wire form, or at least `taint`, under the

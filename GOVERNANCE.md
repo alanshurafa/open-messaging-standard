@@ -25,8 +25,8 @@ how a proposal becomes part of the standard. It will change as the project grows
 
 ## Versions
 
-- The edition identifies the text. The contract version identifies the wire rules. The Standard 1.0 candidate
-  describes Contract 1.5. A new edition alone never changes the version in a message or an HTTP header.
+- The edition identifies the text. The contract version identifies the wire rules. Standard 1.0 describes
+  Contract 1.5. A new edition alone never changes the version in a message or an HTTP header.
 - Section 13 governs contract versions. Additive changes are minors, including new administrative operations.
   A change to an existing message ID, canonical form, hashed field or state meaning requires a major.
   Released contracts never change in place.

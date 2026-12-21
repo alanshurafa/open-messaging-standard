@@ -1,6 +1,6 @@
 # The reference gateway
 
-Updated 19 December 2026 for Contract 1.5 and the Standard 1.0 candidate.
+Updated 21 December 2026 for Standard 1.0 and Contract 1.5.
 The text is licensed under CC BY 4.0 (`LICENSE-SPEC`) and the code under MIT (`LICENSE`).
 
 [Open Messaging](OPEN-MESSAGING.md) defines the duties of a conforming implementation. This companion describes
@@ -297,7 +297,7 @@ file and not repeated.
 | Version | `Open-Messaging-Version: <major>.<minor>` on a request is optional and only checked for support (standard section 13); the default is the newest version the gateway speaks. Every response carries the header with that newest version. |
 | Request body | JSON, sent with `Content-Type: application/json` (an optional `; charset=utf-8` is allowed); any other content type is `invalid_input`. Schemas are closed: an unknown member is `invalid_input`. A request body over 65536 bytes is `invalid_input` and the connection is closed. `claim` and `begin_execution` have only optional members; the file marks their body as optional (`required: false`) and the gateway reads an empty body as `{}`. Every other operation with a body refuses an empty one (`invalid_input`). |
 | Duplicate keys | A request body with a duplicate key is refused (ENV-8). |
-| Responses | JSON. Every response, success or error, carries `X-Correlation-Id`. An error is `{ code, message, correlation_id }` with the status of standard 11.4 (`invalid_input`, `unsupported_version` and `unsupported_policy` 400; `revoked_credential` 401; `unauthorized_scope` 403; `not_found` 404; `integrity_conflict` and `lease_fenced` 409; `quota_exceeded` 429; `temporary_failure` 503). Every 429 carries `Retry-After`. |
+| Responses | JSON. Every response, success or error, carries `X-Correlation-Id`. An error is `{ code, message, correlation_id }` with the status of standard 11.4 (`invalid_input`, `unsupported_version` and `unsupported_policy` 400; `revoked_credential` 401; `unauthorized_scope` 403; `not_found` 404; `integrity_conflict` and `lease_fenced` 409; `quota_exceeded` 429; `temporary_failure` 503). For `decisions_read`, Contract 1.5 also defines `decisions_not_recording` and `too_many_decisions` (409) and `target_too_old` (410). Every 429 carries `Retry-After`. |
 | Pages | `list` and `receipts` take `cursor` (opaque, issued by the server, valid only for the caller and the query that received it) and `limit` (1 to 100, default 25) and answer `{ items, next_cursor }`. `next_cursor` is `null` on the last page; a client follows it until it is. |
 | IDs | Message IDs, delivery IDs and the rest have the patterns of standard sections 2 and 5.10. |
 

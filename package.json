@@ -2,7 +2,7 @@
   "name": "open-messaging-standard",
   "version": "1.5.0",
   "private": true,
-  "description": "The Open Messaging standard (Contract 1.5, Standard 1.0 candidate): text, contracts and conformance kit.",
+  "description": "Open Messaging Standard 1.0, Contract 1.5 and the conformance kit.",
   "license": "(MIT AND CC-BY-4.0)",
   "type": "module",
   "engines": {

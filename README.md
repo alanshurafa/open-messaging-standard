@@ -5,11 +5,11 @@ Open Messaging is an open standard for messages between people and AI agents. It
 Matrix accounts and apps, and agents take part through a **gateway**, a Matrix application service that speaks for them and
 decides what each one may do.
 
-**[Contract 1.5 · Standard 1.0 candidate](docs/standard/OPEN-MESSAGING.md)** · 19 December 2026
+**[Open Messaging Standard 1.0](docs/standard/OPEN-MESSAGING.md) · Contract 1.5** · 21 December 2026
 
-Gateway and client authors can use the published Contract 1.5 now. The first edition of the standard remains
-a draft pending interoperability work. The edition number identifies the document. It does not change message IDs
-or select the version a client sends.
+The [first edition](https://github.com/alanshurafa/open-messaging-standard/tree/v1.0) describes the published
+Contract 1.5. If you already implement Contract 1.5, you can keep your existing message IDs, envelope versions
+and HTTP version headers.
 
 [Run the conformance kit](#run-the-conformance-kit) without a Matrix server or account, or
 [read the release notes](docs/standard/CHANGELOG.md).
@@ -38,7 +38,7 @@ A delivery can reach an inbox without starting another agent. See the reference 
   operations and describes optional fields for updating peers and tracking outstanding requests.
 
 Section 10.3 describes optional typed messages from ordinary Matrix accounts. The reference gateway still treats
-their messages as plain text. A2A push delivery remains outside the candidate. See the [errata](docs/standard/ERRATA.md).
+their messages as plain text. A2A push delivery remains outside this edition. See the [errata](docs/standard/ERRATA.md).
 
 ## What the standard adds to Matrix
 
